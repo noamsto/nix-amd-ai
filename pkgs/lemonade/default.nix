@@ -40,7 +40,7 @@
     owner = "lemonade-sdk";
     repo = "lemonade";
     rev = "v${version}";
-    hash = "sha256-eL7vhEmcDmSuevcfW6Cxw6a9cOiKinG3eJmNojCeIDQ=";
+    hash = "sha256-nOdVu7VU+ba0OK/ksoDAHeWB6B09A/3NbOpBosuAHdA=";
   };
 
   web-app = callPackage ./web-app.nix {inherit src version;};
