@@ -1,8 +1,7 @@
 diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
-index e505e0d..dc30fce 100644
 --- a/src/server/rest_handler.cpp
 +++ b/src/server/rest_handler.cpp
-@@ -193,8 +193,8 @@ static TaskPolicy task_policy(bool supports_prompts, bool declares_names, bool t
+@@ -192,8 +192,8 @@ static json model_error(RestHandler::ModelLoad why, const std::string& model) {
  
  // e.what() can quote the request's own bytes and nlohmann's type-system
  // internals, so it goes to the server log, never into the response body.
@@ -13,7 +12,7 @@ index e505e0d..dc30fce 100644
  // rejecting the conversation throws a plain std::runtime_error.
  // Elsewhere a json::exception almost always means a request field had a
  // shape a handler didn't expect; anything else is a server fault.
-@@ -1350,11 +1350,15 @@ void RestHandler::handle_chat(const json& request,
+@@ -1298,11 +1298,15 @@ void RestHandler::handle_chat(const json& request,
              //std::string response_text = auto_chat_engine->generate_with_prompt(meta_info, uniformed_input, length_limit, std::cout);
              std::string response_text;
              try {

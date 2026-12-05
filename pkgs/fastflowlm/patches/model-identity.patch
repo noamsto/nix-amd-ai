@@ -1,7 +1,7 @@
 diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 --- a/src/server/rest_handler.cpp
 +++ b/src/server/rest_handler.cpp
-@@ -119,6 +119,38 @@
+@@ -162,6 +162,38 @@ T value_or(const json& request, const char* key, T fallback) {
  }
  }
  
@@ -37,52 +37,43 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 +    }
 +}
 +
- ///@brief Normalize messages by merging consecutive user messages (like Ollama does)
- ///@param messages the original messages
- ///@return normalized messages with consecutive user messages merged
-@@ -727,8 +759,9 @@
+ static bool starts_with_ci(const std::string& s, const char* prefix) {
+     const size_t n = std::strlen(prefix);
+     if (s.size() < n) return false;
+@@ -661,7 +693,7 @@ RestHandler::RestHandler(model_list& models, ModelDownloader& downloader, progra
              header_print("Warning", "Default model tag '" << default_model_tag << "' is not supported. Falling back to 'llama3.2:1b'.");
              this->default_model_tag = "llama3.2:1b";
          }
 -        if (!ensure_model_loaded(default_model_tag)) {
 +        if (ensure_model_loaded(default_model_tag) != ModelLoad::Ok) {
              header_print("Error", "Failed to load default model: " + default_model_tag);
-+            this->current_model_tag = "model-faker";
          }
      }
-     else {
-@@ -743,87 +776,133 @@
+@@ -677,24 +709,72 @@ RestHandler::~RestHandler() = default;
  
  ///@brief Ensure the model is loaded
  ///@param model_tag the model tag
 -bool RestHandler::ensure_model_loaded(const std::string& model_tag,
--                                      const std::string& request_backend) {
--    // Refuse a name the catalog does not have before anything resolves it;
--    // an unknown name used to load a substitute model (and on dev04 could
--    // end the process). Checked after rectify_model_tag, as get_model_info
--    // does, so "Ollama/<tag>" and bare family names still resolve.
--    // "model-faker" means no model was chosen.
--    if (model_tag != "model-faker" &&
--        !supported_models.is_model_supported(
--            supported_models.rectify_model_tag(model_tag))) {
--        header_print_r("ERROR", "Model tag '" << model_tag
--            << "' is not supported. Please check with `flm list`.");
+-                                      const std::string& request_backend, std::string* refusal) {
+-    if (auto error = generation_model_error(model_tag)) {
+-        header_print("ERROR", (*error)["error"]["message"].get<std::string>());
 -        return false;
+-    }
+-
+-    // Nothing was chosen, so there is nothing to load; succeed only if a
+-    // model is in fact loaded.
+-    if (model_tag == "model-faker") {
+-        return auto_chat_engine != nullptr;
 +///@param model_field_present whether the request actually carried a "model" key
 +RestHandler::ModelLoad RestHandler::ensure_model_loaded(const std::string& model_tag, bool model_field_present,
-+                                                        const std::string& request_backend) {
++                                                        const std::string& request_backend, std::string* refusal) {
 +    // current_model_tag holds the rectified tag, so a prefixed ("Ollama/x:1b") or
 +    // bare ("x") spelling of the loaded model must be normalised to compare equal.
 +    // rectify_model_tag() indexes config by type: only safe for a supported tag.
 +    std::string ensure_tag = supported_models.cut_tag(model_tag);
 +    if (supported_models.is_model_supported(ensure_tag)) {
 +        ensure_tag = supported_models.rectify_model_tag(ensure_tag);
-     }
--
--    // Nothing was chosen, so there is nothing to load; succeed only if a
--    // model is in fact loaded.
--    if (model_tag == "model-faker") {
--        return auto_chat_engine != nullptr;
++    }
 +    // "model-faker" is the sentinel for `flm serve` started without a chat model,
 +    // and the handlers default `model` to current_model_tag -- so a request naming
 +    // no model arrives here as the sentinel.
@@ -93,53 +84,6 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 +            return ModelLoad::Unknown;
 +        }
 +        return auto_chat_engine ? ModelLoad::Ok : ModelLoad::NoModel;
-     }
--
-     // A per-request "backend" overrides --backend; either one differing from
-     // what is loaded forces a reload, exactly as a different model tag does.
-     const std::string requested_backend =
-         request_backend.empty() ? this->backend : request_backend;
--    // Compared in its resolved form, which is what current_model_tag holds, so
--    // "llama3.2" or "Ollama/llama3.2:1b" does not reload llama3.2:1b each time.
--    const std::string resolved_tag = supported_models.rectify_model_tag(model_tag);
--    if (current_model_tag != resolved_tag || current_backend != requested_backend) {
--        std::this_thread::sleep_for(std::chrono::milliseconds(500));
--        // The old model is released before the new one is built, so from here
--        // on nothing is loaded until the load below succeeds. Record that now:
--        // a failure must not leave the old tag naming an engine that is gone,
--        // or the next request for it would skip the reload and use that engine.
--        // The device is owned by main() and shared with every engine, so it is
--        // deliberately left alone; releasing the engine is what frees the
--        // hardware context.
--        this->auto_chat_engine.reset();
--        this->current_model_tag = "model-faker";
--        this->current_backend.clear();
--        // The cached conversation lived in the engine just released.
--        this->prompt_cache.reset();
--        try {
--            auto [ensure_tag, engine] = get_auto_model(model_tag, this->supported_models, this->npu_device_inst);
--            switch (downloader.is_model_downloaded(ensure_tag, false, /*fast_check=*/true)) {
--                case ModelDownloader::ModelStatus::Ready:
--                    break;
--                case ModelDownloader::ModelStatus::Outdated:
--                case ModelDownloader::ModelStatus::Missing:
--                    if (!downloader.pull_model(ensure_tag, this->modelscope)) {
--                        throw std::runtime_error("failed to download " + ensure_tag);
--                    }
--                    break;
--                case ModelDownloader::ModelStatus::Incompatible:
--                    throw std::runtime_error(ensure_tag + " is incompatible with this version of FastFlowLM");
--            }
--            auto [new_ensure_tag, model_info] = supported_models.get_model_info(ensure_tag);
--            engine->set_server_mode(true);
--            engine->configure_parameter("img_pre_resize", this->img_pre_resize);
--            engine->set_prefix_limits(this->prefix_cache_mb, this->prefix_slots, this->prefix_min_gain);
--            const auto load_started = std::chrono::steady_clock::now();
--            engine->load_model(supported_models.get_load_path(new_ensure_tag), model_info, ctx_length, preemption, requested_backend);
--            engine->save_request_settings();
--            report_load_time(load_started);
-+    if (ensure_tag == current_model_tag && current_backend == requested_backend && auto_chat_engine) {
-+        return ModelLoad::Ok;
 +    }
 +    // Checked BEFORE anything is unloaded: a request for a model that does not
 +    // exist must not evict the one currently serving.
@@ -148,7 +92,7 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 +                              current_model_tag + "' stays loaded");
 +        return ModelLoad::Unknown;
 +    }
-+    // embed-gemma, whisper-v3 and d3 are in the model list, but get_auto_model()
++    // embed-gemma, whisper-v3 and d3 are in the model list, but resolve_model_load()
 +    // substitutes Llama for them instead of refusing. A model_list.json entry
 +    // missing details.family, or with a non-string one, is a server-side config
 +    // fault; fail the load like the reads below instead of letting the
@@ -170,112 +114,70 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 +                              current_model_tag + "' stays loaded");
 +        return ModelLoad::NotChatModel;
 +    }
- 
--            // Per model, not per process: the flash models take 1024-token
--            // chunks and the rest 4096, so keeping the first model's value
--            // feeds every later model chunks sized for another one.
--            this->prefill_chunk_len = this->prefill_chunk_len_arg != -1
--                ? this->prefill_chunk_len_arg
--                : model_info["max_prefill_len"].get<int>();
--            this->auto_chat_engine = std::move(engine);
--            this->current_model_tag = ensure_tag;
--            this->current_backend = requested_backend;
--        }
--        catch (const std::exception& e) {
--            header_print("ERROR", "Failed to load model: " + std::string(e.what()));
--            return false;
-+    if (downloader.is_model_downloaded(ensure_tag, false, /*fast_check=*/true) == ModelDownloader::ModelStatus::Incompatible) {
-+        header_print("ERROR", "model '" + ensure_tag + "' is not compatible with this version of FastFlowLM -- refusing; '" +
-+                              current_model_tag + "' stays loaded");
-+        return ModelLoad::LoadFailed;
-+    }
-+
-+    // Also before the unload below: load_model() would reject a backend the
-+    // family lacks only after the serving model was already evicted. Only the
-+    // per-request value is checked; --backend is validated when it is loaded.
++    // Also before the unload below: resolve_model_load() rejects a backend the
++    // family lacks only as a failed load, which would answer a request's
++    // mistake as 500. Only the per-request value is checked; --backend is
++    // validated when it is loaded.
 +    if (!request_backend.empty() &&
 +        !flm::backend::BackendRegistry::instance().has(family, request_backend)) {
 +        header_print("ERROR", "backend '" + request_backend + "' is not available for model '" +
 +                              ensure_tag + "' -- refusing; '" + current_model_tag + "' stays loaded");
 +        return ModelLoad::UnknownBackend;
-+    }
-+
-+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
-+    // The old model is released before the new one is built, so from here
-+    // on nothing is loaded until the load below succeeds. Record that now:
-+    // a failure must not leave the old tag naming an engine that is gone,
-+    // or the next request for it would skip the reload and use that engine.
-+    // The device is owned by main() and shared with every engine, so it is
-+    // deliberately left alone; releasing the engine is what frees the
-+    // hardware context.
-+    this->auto_chat_engine.reset();
-+    this->current_model_tag = "model-faker";
-+    this->current_backend.clear();
-+    // The cached conversation lived in the engine just released.
-+    this->prompt_cache.reset();
-+    // get_auto_model() re-reads details.family and maps it to an engine family;
-+    // a family the build does not know is the same server-side config fault.
-+    try {
-+        auto [loaded_tag, engine] = get_auto_model(ensure_tag, this->supported_models, this->npu_device_inst);
-+        switch (downloader.is_model_downloaded(loaded_tag, false, /*fast_check=*/true)) {
-+            case ModelDownloader::ModelStatus::Ready:
-+                break;
-+            case ModelDownloader::ModelStatus::Outdated:
-+            case ModelDownloader::ModelStatus::Missing:
-+                if (!downloader.pull_model(loaded_tag, this->modelscope)) {
-+                    throw std::runtime_error("failed to download " + loaded_tag);
-+                }
-+                break;
-+            case ModelDownloader::ModelStatus::Incompatible:
-+                throw std::runtime_error(loaded_tag + " is incompatible with this version of FastFlowLM");
-         }
-+        auto [new_ensure_tag, model_info] = supported_models.get_model_info(loaded_tag);
-+        engine->set_server_mode(true);
-+        engine->configure_parameter("img_pre_resize", this->img_pre_resize);
-+        engine->set_prefix_limits(this->prefix_cache_mb, this->prefix_slots, this->prefix_min_gain);
-+        const auto load_started = std::chrono::steady_clock::now();
-+        engine->load_model(supported_models.get_load_path(new_ensure_tag), model_info, ctx_length, preemption, requested_backend);
-+        engine->save_request_settings();
-+        report_load_time(load_started);
-+
-+        // Per model, not per process: the flash models take 1024-token
-+        // chunks and the rest 4096, so keeping the first model's value
-+        // feeds every later model chunks sized for another one.
-+        this->prefill_chunk_len = this->prefill_chunk_len_arg != -1
-+            ? this->prefill_chunk_len_arg
-+            : model_info["max_prefill_len"].get<int>();
-+        this->auto_chat_engine = std::move(engine);
-+        this->current_model_tag = loaded_tag;
-+        this->current_backend = requested_backend;
-+    }
-+    catch (const std::exception& e) {
-+        header_print("ERROR", "Failed to load model: " + std::string(e.what()));
-+        return ModelLoad::LoadFailed;
      }
--    return auto_chat_engine != nullptr;
-+    return ModelLoad::Ok;
+ 
+     const auto& requested_backend = request_backend.empty() ? backend : request_backend;
+     try {
+         auto plan = resolve_model_load(supported_models.rectify_model_tag(model_tag), supported_models, requested_backend);
+         if (auto_chat_engine && current_model_tag == plan.tag && loaded_selection.backend == plan.selection.backend &&
+-            loaded_selection.provider == plan.selection.provider) return true;
++            loaded_selection.provider == plan.selection.provider) return ModelLoad::Ok;
+ 
+         auto* device = plan.prepare_device(npu_device_inst, power_mode);
+         switch (downloader.is_model_downloaded(plan.tag, false, /*fast_check=*/true)) {
+@@ -739,14 +819,14 @@ bool RestHandler::ensure_model_loaded(const std::string& model_tag,
+         }
+         auto_chat_engine = std::move(engine);
+         loaded_selection = std::move(plan.selection);
+-        return true;
++        return ModelLoad::Ok;
+     } catch (const flm::backend::NpuUnavailable& e) {
+         if (refusal) *refusal = flm::backend::kNoNpuDevice;
+         header_print("ERROR", "Failed to load model: " + std::string(e.what()));
+     } catch (const std::exception& e) {
+         header_print("ERROR", "Failed to load model: " + std::string(e.what()));
+     }
+-    return false;
++    return ModelLoad::LoadFailed;
  }
  
- ///@brief Whether ensure_model_loaded's gate would admit the model tag
-@@ -1125,9 +1204,8 @@
+ // Validate selection before loading can release the current engine. A known
+@@ -1018,13 +1098,8 @@ void RestHandler::handle_generate(const json& request,
          int length_limit = request.value("max_tokens", 4096);
          auto load_start_time = time_utils::now();
          // TODO: Use Another Check Function avoid loading again
--        if (!ensure_model_loaded(model, request_backend)) {
--            json error_response = {{"error", "Failed to load " + model + " model!"}};
--            send_response(error_response);
+-        if (auto error = generation_model_error(model)) {
+-            send_response(OllamaErrorResponse(*error));
+-            return;
+-        }
+-        std::string refusal;
+-        if (!ensure_model_loaded(model, request_backend, &refusal)) {
+-            send_response(OllamaErrorResponse(ModelLoadFailedResponse(model, refusal)));
 +        if (const ModelLoad why = ensure_model_loaded(model, request.contains("model"), request_backend); why != ModelLoad::Ok) {
 +            send_response(model_error(why, model));
              return;
          }
          auto load_end_time = time_utils::now();
-@@ -1254,13 +1332,12 @@
+@@ -1151,17 +1226,12 @@ void RestHandler::handle_chat(const json& request,
          int length_limit = options.value("num_predict", 4096);
  
          auto load_start_time = time_utils::now();
--        if (!ensure_model_loaded(model, request_backend)) {
--            json error_response = {{"error", "Failed to load " + model + " model!"}};
--            send_response(error_response);
+-        if (auto error = generation_model_error(model)) {
+-            send_response(OllamaErrorResponse(*error));
+-            return;
+-        }
+-        std::string refusal;
+-        if (!ensure_model_loaded(model, request_backend, &refusal)) {
+-            send_response(OllamaErrorResponse(ModelLoadFailedResponse(model, refusal)));
 +        if (const ModelLoad why = ensure_model_loaded(model, request.contains("model"), request_backend); why != ModelLoad::Ok) {
 +            send_response(model_error(why, model));
              return;
@@ -286,18 +188,47 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
          configure_chat_engine_parameters(options, request);
  
          // messages = normalize_messages(messages);
-@@ -1580,8 +1657,8 @@
+@@ -1505,17 +1575,34 @@ void RestHandler::run_chat_turn(const json& request, chat_sink& sink,
+             return;
+         }
+ 
+-        if (auto error = generation_model_error(model)) {
+-            const auto& body = error->at("error");
++        // generation_model_error() reads the model-list entry (is_embedding_model
++        // dereferences details.family), so a malformed one throws here, ahead of
++        // ensure_model_loaded's own gate: answer it as the same 500 load fault,
++        // not as a 400 about the server's own config.
++        std::optional<json> tag_error;
++        try {
++            tag_error = generation_model_error(model);
++        } catch (const std::exception& e) {
++            header_print("ERROR", "model '" + model + "' has a malformed model-list entry: " + std::string(e.what()));
++            const json load_body = model_error(ModelLoad::LoadFailed, model).at("error");
++            sink.on_error({500, load_body.at("type").get<std::string>(),
++                           load_body.at("message").get<std::string>(),
++                           load_body.at("param").get<std::string>(), std::nullopt});
++            return;
++        }
++        if (tag_error) {
++            const auto& body = tag_error->at("error");
+             sink.on_error({body.at("code").get<int>(), body.at("type").get<std::string>(),
+                            body.at("message").get<std::string>(), body.value("param", std::string()),
+                            std::nullopt});
              return;
          }
          auto load_start_time = time_utils::now();
--        if (!ensure_model_loaded(model, request_backend)) {
--            send_response(ModelLoadFailedResponse(model));
+-        std::string refusal;
+-        if (!ensure_model_loaded(model, request_backend, &refusal)) {
+-            sink.on_error(model_load_failed_error(model, refusal));
 +        if (const ModelLoad why = ensure_model_loaded(model, has_value(request, "model"), request_backend); why != ModelLoad::Ok) {
-+            send_response(model_error(why, model));
++            const json body = model_error(why, model).at("error");
++            sink.on_error({why == ModelLoad::LoadFailed ? 500 : 400, body.at("type").get<std::string>(),
++                           body.at("message").get<std::string>(), body.at("param").get<std::string>(),
++                           std::nullopt});
              return;
          }
          auto load_end_time = time_utils::now();
-@@ -1675,7 +1752,7 @@
+@@ -1632,7 +1719,7 @@ void RestHandler::run_chat_turn(const json& request, chat_sink& sink,
              }
          }
  
@@ -306,12 +237,43 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
              current_messages = convert_tool_responses_gemma4(current_messages);
          }
  
-@@ -2038,8 +2115,8 @@
+@@ -1888,7 +1975,7 @@ void RestHandler::handle_openai_audio_transcriptions(const json& request,
+         } else if (!model.empty() && supported_models.is_model_supported(supported_models.rectify_model_tag(model))) {
+             auto [asr_tag, asr_info] = this->supported_models.get_model_info(model);
+             if (asr_info.contains("details") && asr_info["details"].value("family", "") == "r2t2") {
+-                if (!ensure_model_loaded(model)) throw std::runtime_error("failed to load " + model);
++                if (ensure_model_loaded(model) != ModelLoad::Ok) throw std::runtime_error("failed to load " + model);
+                 self_asr = dynamic_cast<Qwen3_ASR*>(this->auto_chat_engine.get());
+             }
+         }
+@@ -2052,17 +2139,26 @@ void RestHandler::handle_openai_completion(const json& request,
+             return;
+         }
+ 
+-        // direct return if model not supported
+-        if (auto error = generation_model_error(model)) {
+-            send_response(*error);
++        // direct return if model not supported. The call reads the model-list
++        // entry, so a malformed one throws: same 500 load fault as below, not a
++        // 400 about the server's own config.
++        std::optional<json> tag_error;
++        try {
++            tag_error = generation_model_error(model);
++        } catch (const std::exception& e) {
++            header_print("ERROR", "model '" + model + "' has a malformed model-list entry: " + std::string(e.what()));
++            send_response(model_error(ModelLoad::LoadFailed, model));
++            return;
++        }
++        if (tag_error) {
++            send_response(*tag_error);
+             return;
+         }
  
          int length_limit = value_or(request, "max_tokens", 4096);
  
--        if (!ensure_model_loaded(model, request_backend)) {
--            send_response(ModelLoadFailedResponse(model));
+-        std::string refusal;
+-        if (!ensure_model_loaded(model, request_backend, &refusal)) {
+-            send_response(ModelLoadFailedResponse(model, refusal));
 +        if (const ModelLoad why = ensure_model_loaded(model, has_value(request, "model"), request_backend); why != ModelLoad::Ok) {
 +            send_response(model_error(why, model));
              return;
@@ -320,7 +282,7 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 diff --git a/src/server/rest_handler.hpp b/src/server/rest_handler.hpp
 --- a/src/server/rest_handler.hpp
 +++ b/src/server/rest_handler.hpp
-@@ -40,6 +40,10 @@
+@@ -40,6 +40,10 @@ using StreamResponseCallback = std::function<void(const json&, bool)>; // data,
  
  class RestHandler {
  public:
@@ -331,21 +293,21 @@ diff --git a/src/server/rest_handler.hpp b/src/server/rest_handler.hpp
      RestHandler(model_list& models, ModelDownloader& downloader, program_args_t& args,
                  flm_rt::device* npu_device);
      ~RestHandler();
-@@ -124,8 +128,8 @@
+@@ -124,8 +128,8 @@ public:
          std::shared_ptr<CancellationToken> cancellation_token = nullptr);
  
  private:
 -    bool ensure_model_loaded(const std::string& model_tag,
--                             const std::string& request_backend = "");
+-                             const std::string& request_backend = "", std::string* refusal = nullptr);
 +    ModelLoad ensure_model_loaded(const std::string& model_tag, bool model_field_present = false,
-+                                  const std::string& request_backend = "");
-     bool is_known_model(const std::string& model_tag);
++                                  const std::string& request_backend = "", std::string* refusal = nullptr);
+     std::optional<json> generation_model_error(const std::string& model_tag);
      void ensure_asr_model_loaded(const std::string& model_tag);
      void ensure_embed_model_loaded(const std::string& model_tag);
 diff --git a/src/server/server.cpp b/src/server/server.cpp
 --- a/src/server/server.cpp
 +++ b/src/server/server.cpp
-@@ -878,12 +878,15 @@
+@@ -887,12 +887,15 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
              // An OpenAI style error carries its HTTP status as error.code: 400, 404, 500, ...
              // `code` can also be a STRING ("missing_required_parameter",
              // "invalid_value") or absent entirely; only a numeric code is

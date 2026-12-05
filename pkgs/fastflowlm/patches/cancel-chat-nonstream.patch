@@ -1,7 +1,7 @@
 diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 --- a/src/server/rest_handler.cpp
 +++ b/src/server/rest_handler.cpp
-@@ -1521,6 +1521,17 @@
+@@ -1406,6 +1406,17 @@ void RestHandler::handle_chat(const json& request,
                  this->auto_chat_engine->clear_context();
                  return;
              }

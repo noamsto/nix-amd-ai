@@ -1,12 +1,13 @@
 diff --git a/src/server/embedding_handler.cpp b/src/server/embedding_handler.cpp
 --- a/src/server/embedding_handler.cpp
 +++ b/src/server/embedding_handler.cpp
-@@ -84,10 +84,12 @@
+@@ -89,11 +89,13 @@ void RestHandler::ensure_embed_model_loaded(const std::string& model_tag) {
      // construction/load leaves no engine or tag, so the next request retries.
      auto_embedding_engine.reset();
      current_embedding_tag.clear();
 +    publish_serving_embedding_tag("");
-     auto engine = get_auto_embedding_model(info, npu_device_inst);
+     auto* device = utils::require_npu_device(npu_device_inst, power_mode);
+     auto engine = get_auto_embedding_model(info, device);
      engine->load_model(supported_models.get_model_path(tag), info, preemption);
      auto_embedding_engine = std::move(engine);
      current_embedding_tag = tag;
@@ -17,80 +18,46 @@ diff --git a/src/server/embedding_handler.cpp b/src/server/embedding_handler.cpp
 diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 --- a/src/server/rest_handler.cpp
 +++ b/src/server/rest_handler.cpp
-@@ -775,6 +775,34 @@
+@@ -721,6 +721,20 @@ RestHandler::RestHandler(model_list& models, ModelDownloader& downloader, progra
  ///@return the rest handler
  RestHandler::~RestHandler() = default;
  
-+///@brief Publish the chat model tag that /api/ps lists
-+///@param tag the serving tag, or empty when no chat model is serving
-+void RestHandler::publish_serving_chat_tag(std::string tag) {
-+    std::lock_guard<std::mutex> lock(loaded_model_mutex);
-+    serving_chat_tag = std::move(tag);
-+}
-+
-+///@brief Snapshot the chat model tag that /api/ps lists
-+///@return the serving tag, or empty when no chat model is serving
-+std::string RestHandler::serving_chat_tag_snapshot() const {
-+    std::lock_guard<std::mutex> lock(loaded_model_mutex);
-+    return serving_chat_tag;
-+}
-+
 +///@brief Publish the embedding model tag that /api/ps lists
 +///@param tag the loaded embedding tag, or empty when none is loaded
 +void RestHandler::publish_serving_embedding_tag(std::string tag) {
-+    std::lock_guard<std::mutex> lock(loaded_model_mutex);
++    std::lock_guard<std::mutex> lock(serving_embedding_mutex);
 +    serving_embedding_tag = std::move(tag);
 +}
 +
 +///@brief Snapshot the embedding model tag that /api/ps lists
 +///@return the loaded embedding tag, or empty when none is loaded
 +std::string RestHandler::serving_embedding_tag_snapshot() const {
-+    std::lock_guard<std::mutex> lock(loaded_model_mutex);
++    std::lock_guard<std::mutex> lock(serving_embedding_mutex);
 +    return serving_embedding_tag;
 +}
 +
  ///@brief Ensure the model is loaded
  ///@param model_tag the model tag
  ///@param model_field_present whether the request actually carried a "model" key
-@@ -851,6 +879,7 @@
-         return ModelLoad::UnknownBackend;
-     }
- 
-+    publish_serving_chat_tag("");
-     std::this_thread::sleep_for(std::chrono::milliseconds(500));
-     // The old model is released before the new one is built, so from here
-     // on nothing is loaded until the load below succeeds. Record that now:
-@@ -898,6 +927,7 @@
-         this->auto_chat_engine = std::move(engine);
-         this->current_model_tag = loaded_tag;
-         this->current_backend = requested_backend;
-+        publish_serving_chat_tag(loaded_tag);
-     }
-     catch (const std::exception& e) {
-         header_print("ERROR", "Failed to load model: " + std::string(e.what()));
-@@ -1521,25 +1551,25 @@
-         std::string expires_at = expires_ss.str();
-         
+@@ -1434,10 +1448,13 @@ void RestHandler::handle_ps(const json& request,
+             backend_id = loaded_backend;
+         }
          json models = json::array();
 -        // The tag is the "model-faker" sentinel with no chat model loaded, and
 -        // still is while the first load runs (the engine is set before the
 -        // tag); rectify_model_tag() is only safe for a supported tag.
--        if (auto_chat_engine && supported_models.is_model_supported(current_model_tag)) {
--            auto [new_current_model_tag, model_info] = supported_models.get_model_info(current_model_tag);
-+        // ensure_model_loaded publishes this snapshot under a lock. It is empty
-+        // with no chat model and from just before the old engine is torn down
-+        // until the new one has loaded, so this handler -- not serialised by
-+        // the NPU token -- never reads the engine or tag being swapped.
-+        const std::string chat_tag = serving_chat_tag_snapshot();
-+        if (!chat_tag.empty()) {
-+            auto [new_chat_tag, model_info] = supported_models.get_model_info(chat_tag);
-             models.push_back({
--                {"name", current_model_tag},
--                {"model", current_model_tag},
-+                {"name", chat_tag},
-+                {"model", chat_tag},
-                 {"size", model_info["size"]},
-                 {"details", model_info["details"]},
+-        if (auto_chat_engine && supported_models.is_model_supported(tag)) {
++        // The tag is the "model-faker" sentinel with no chat model loaded:
++        // ensure_model_loaded clears it under model_info_mutex before it tears
++        // the old engine down and sets it once the new one has loaded, so a
++        // swap reads as none. get_model_info() is only safe for a supported
++        // tag, and this handler -- not serialised by the NPU token -- must not
++        // read the engine, which the load resets and reassigns unlocked.
++        if (supported_models.is_model_supported(tag)) {
+             auto info = supported_models.get_model_info(tag).second;
+             auto& details = info["details"];
+             if (!backend_id.empty()) {
+@@ -1454,12 +1471,10 @@ void RestHandler::handle_ps(const json& request,
                  {"expires_at", expires_at},
              });
          }
@@ -110,27 +77,24 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 diff --git a/src/server/rest_handler.hpp b/src/server/rest_handler.hpp
 --- a/src/server/rest_handler.hpp
 +++ b/src/server/rest_handler.hpp
-@@ -130,6 +130,10 @@
- private:
+@@ -131,6 +131,8 @@ private:
      ModelLoad ensure_model_loaded(const std::string& model_tag, bool model_field_present = false,
-                                   const std::string& request_backend = "");
-+    void publish_serving_chat_tag(std::string tag);
-+    std::string serving_chat_tag_snapshot() const;
+                                   const std::string& request_backend = "", std::string* refusal = nullptr);
+     std::optional<json> generation_model_error(const std::string& model_tag);
 +    void publish_serving_embedding_tag(std::string tag);
 +    std::string serving_embedding_tag_snapshot() const;
-     bool is_known_model(const std::string& model_tag);
      void ensure_asr_model_loaded(const std::string& model_tag);
      void ensure_embed_model_loaded(const std::string& model_tag);
-@@ -155,6 +159,13 @@
-     model_list& supported_models;
-     ModelDownloader& downloader;
-     std::string current_model_tag;
-+    // What /api/ps lists: empty while no chat (or embedding) model is serving,
-+    // including mid-swap. Guarded by the mutex because /api/ps is not
-+    // serialised by the NPU token, and must not wait on embedding_mutex, which
-+    // an embeddings request holds across a model download.
-+    mutable std::mutex loaded_model_mutex;
-+    std::string serving_chat_tag;
+     void ensure_decision_model_loaded(const std::string& model_tag);
+@@ -160,6 +162,12 @@ private:
+     std::mutex model_info_mutex;
+     std::string current_model_tag = "model-faker";
+     std::string loaded_backend;
++    // What /api/ps lists for the embedding model: empty while none is loaded,
++    // including mid-load. Its own mutex because /api/ps is not serialised by
++    // the NPU token and must not wait on embedding_mutex, which an embeddings
++    // request holds across a model download.
++    mutable std::mutex serving_embedding_mutex;
 +    std::string serving_embedding_tag;
      std::string default_model_tag;
      bool modelscope;

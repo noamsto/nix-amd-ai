@@ -1,7 +1,7 @@
 diff --git a/src/server/server.cpp b/src/server/server.cpp
 --- a/src/server/server.cpp
 +++ b/src/server/server.cpp
-@@ -294,6 +294,37 @@
+@@ -296,6 +296,37 @@ void HttpSession::start(bool cors) {
      read_request(cors);
  }
  
@@ -39,7 +39,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
  ///@brief close connection
  void HttpSession::close_connection() {
      boost::system::error_code ec;
-@@ -458,6 +489,12 @@
+@@ -460,6 +491,12 @@ void HttpSession::handle_request(bool cors) {
  
      if (!is_streaming_ && !deferred) {
          write_response();
@@ -55,7 +55,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
 diff --git a/src/server/server.hpp b/src/server/server.hpp
 --- a/src/server/server.hpp
 +++ b/src/server/server.hpp
-@@ -280,6 +280,7 @@
+@@ -295,6 +295,7 @@ private:
      void start_client_disconnect_monitor(std::shared_ptr<CancellationToken> token);
      /// Give this connection's slot back to the server's connection limit, exactly once.
      void release_connection();

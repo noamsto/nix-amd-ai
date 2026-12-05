@@ -1,7 +1,7 @@
 diff --git a/src/server/server.cpp b/src/server/server.cpp
 --- a/src/server/server.cpp
 +++ b/src/server/server.cpp
-@@ -581,8 +581,12 @@
+@@ -583,8 +583,12 @@ void HttpSession::send_chunk_data(const json& data, bool is_final) {
              chunk_content = data_str;
          }
      } else {
@@ -16,7 +16,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
      }
      
      // std::cout << "Chunk: " << chunk_content;
-@@ -872,12 +876,15 @@
+@@ -881,12 +885,15 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
              http::status status = http::status::ok;
  
              // An OpenAI style error carries its HTTP status as error.code: 400, 404, 500, ...
@@ -38,7 +38,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
                  if (code >= 400 && code <= 599) {
                      status = static_cast<http::status>(code);
                  }
-@@ -901,7 +908,9 @@
+@@ -910,7 +917,9 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
                  response_ref.set(http::field::content_type, "text/plain; charset=utf-8");
              }
              else {

@@ -1,7 +1,7 @@
 diff --git a/src/server/server.cpp b/src/server/server.cpp
 --- a/src/server/server.cpp
 +++ b/src/server/server.cpp
-@@ -175,13 +175,22 @@
+@@ -246,13 +246,22 @@ HttpSession::HttpSession(tcp::socket socket, WebServer& server)
      : socket_(std::move(socket))
      , server_(server)
      , is_streaming_(false) {
@@ -27,7 +27,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
  }
  
  ///@brief destructor: a session never outlives its slot in the connection limit
-@@ -593,9 +602,21 @@
+@@ -739,9 +748,21 @@ void WebServer::do_accept() {
                      // Increment connection counter
                      active_connections_.fetch_add(1);
                      
