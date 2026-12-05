@@ -2234,11 +2234,6 @@
                   # A per-request strata_args must not override a flag the shim
                   # consumes itself (its argparse is last-wins): the backend
                   # rejects the reserved host/port/model/ctx flags before spawn.
-                  # Keyless lemond only: 2026.50.2 gates request-supplied *_args
-                  # behind the admin API key, so with LEMONADE_API_KEY or
-                  # LEMONADE_ADMIN_API_KEY set this POST is 403'd before the
-                  # reserved-flag rejection runs, and machine.fail cannot tell
-                  # the two apart.
                   machine.succeed("lemonade --port 13305 unload user.strata-test")
                   machine.fail(
                       "curl -fsS -X POST http://127.0.0.1:13305/api/v1/load "
