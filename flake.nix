@@ -103,9 +103,9 @@
     # resolved commit). Drop the pin, don't raise it, once nixpkgs catches up:
     # the assert fails eval when nixpkgs' own build is newer than the pin.
     llamaCppPin = pkgs: pkg: let
-      pinTag = "b12653";
+      pinTag = "b12927";
       pinBuildNumber = pkgs.lib.removePrefix "b" pinTag;
-      pinCommit = "7d9b931";
+      pinCommit = "7650021";
       prefix = "-DLLAMA_BUILD_NUMBER:STRING=";
       nixpkgsBuild = pkgs.lib.toInt (pkgs.lib.removePrefix prefix (builtins.head (builtins.filter (pkgs.lib.hasPrefix prefix) pkg.cmakeFlags)));
     in
@@ -118,7 +118,7 @@
             owner = "ggml-org";
             repo = "llama.cpp";
             tag = pinTag;
-            hash = "sha256-NOoGrWOoTVVEtzr2hGjGQzh1LRgIXiiKa77IzwJnp9Y=";
+            hash = "sha256-Ke23ny34IwDpvbopiASk3W5aOMWRkQZXp6TFilDsAR0=";
           };
           # nixpkgs bakes its own build number/commit into `--version` and
           # `/props` as plain -D flags (the release tarball carries no .git for

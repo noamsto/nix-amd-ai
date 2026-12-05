@@ -1,0 +1,19 @@
+direction: down
+
+ver: "pkgs/lemonade/version.nix (changed)\n\"2026.50.2\""
+pin: "flake.nix llamaCppPin (changed)\npinTag b12927, pinCommit 7650021"
+hashes: "hashes refreshed\nsrc tarball + macOS embeddable bundle\ncargo/npm unchanged: lockfiles identical\nacross the two tags"
+post: "pkgs/lemonade/default.nix postPatch (changed)\ngrep -q '\"inkling2_loop\"' ... || exit 1\nnew guard, replaces the size bump\nand the entry injection"
+new: "upstream header @v2026.50.2\n182 names, inkling2_loop upstream\ngenerated from b12900/b12927/b1395"
+rt: "lemond: pull/variants gate\nlists Inkling-2-Mini's variants\nno injection needed"
+docs: "README.md, docs/performance.md (changed)\nb12653 -> b12927 at 7 tokens, 6 lines\n4 measured-history tokens kept verbatim"
+audit: "PR body: 13 breaking changes,\neach with affects us + evidence"
+bump: "weekly auto-bump\ncarries no hardcoded array size\nto break on the next bump"
+
+ver -> post: "picks the tarball"
+pin -> new: "our pin is a ref upstream\ngenerated the list from"
+new -> rt: "compiled in"
+post -> rt: "build fails if the entry ever regresses"
+ver -> hashes
+pin -> docs
+audit -> bump: "closes #380"

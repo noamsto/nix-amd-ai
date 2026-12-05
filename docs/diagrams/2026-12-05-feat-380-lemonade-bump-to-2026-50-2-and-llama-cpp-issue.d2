@@ -1,0 +1,17 @@
+direction: down
+
+ver: "pkgs/lemonade/version.nix\n\"2026.47.1\""
+pin: "flake.nix llamaCppPin\npinTag = b12653 (#370 Inkling-2-Mini)"
+post: "pkgs/lemonade/default.nix postPatch\nsubstituteInPlace\nstd::array<std::string_view, 168> names -> 169\n+ inject \"inkling2_loop\""
+old: "upstream header @v2026.47.1\n168 names, no inkling2_loop"
+new: "upstream header @v2026.50.2\n182 names, inkling2_loop already there\ngenerated from llama.cpp b12900/b12927/b1395\n(our pin is one of them)"
+rt: "lemond: the HF-variant pull path\ngates GGUF architectures through\nthat sorted allowlist"
+ink: "Inkling-2-Mini pull\n(general.architecture = inkling2_loop)"
+bump: "weekly auto-bump\nscripts/bump-versions.sh -> nix build .#lemonade"
+
+ver -> post: "source tarball"
+pin -> post: "backend_versions.json,\nand what our llama-server serves"
+post -> old: "--replace-fail must match"
+old -> rt: "compiled in"
+rt -> ink: "refused unless the entry is injected"
+new -> bump: "#380: the 168 pattern is gone,\nsubstituteStream ERROR fails the build"
