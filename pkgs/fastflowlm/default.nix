@@ -114,10 +114,10 @@ stdenv.mkDerivation (finalAttrs: {
   #     Qwen2-VL's insert() put the chat-template exception's e.what() in
   #     meta_info.error_message, which /v1's PrefillFailedResponse sends to the
   #     client; it now carries a fixed message and the text stays in the log
-  #     line beside it. v1.0.14's /v1/audio/transcriptions catch answers a
-  #     non-multipart body with parse_multipart's e.what(), which quotes the
-  #     request's bytes; the patch keeps upstream's fixed text and moves that
-  #     text to the log.
+  #     line beside it. v1.0.14's /v1/audio/transcriptions catch appends
+  #     parse_multipart's e.what() (a fixed literal) to upstream's fixed
+  #     "must be multipart/form-data" 400 message; the patch keeps the fixed
+  #     message in the body and moves e.what() to the log.
   #     v1.0.11's /v1/systemone and /v1/decisions 500 body
   #     drops its appended e.what() and keeps the fixed text, and their 422
   #     for a body that is not JSON drops the parser's message (line, column
@@ -340,7 +340,8 @@ stdenv.mkDerivation (finalAttrs: {
   #     reached registered targets only). handle_request now parses the body
   #     once and creates and registers the cancellation token at accept time for
   #     the routes whose handler composes it into its generation loop
-  #     (/api/generate, /api/chat, /v1/chat/completions, /v1/completions); a
+  #     (/api/generate, /api/chat, /v1/chat/completions, /v1/completions, and
+  #     /v1/audio/transcriptions' self-ASR arms); a
   #     dequeued already-cancelled request answers through the handler's existing
   #     cancellation branch -- the same shape a client disconnect while queued
   #     produces -- and AutoModel::_shared_insert checks the predicate before any
@@ -348,8 +349,10 @@ stdenv.mkDerivation (finalAttrs: {
   #     own random id and is not registered; unregister_active_request erases a
   #     slot only while it still holds that request's token, so a request that
   #     reuses an id after a cancel is not erased by the cancelled request's
-  #     completion; embeddings and audio have no cancellation path and keep
-  #     registering when they start; a body that is not JSON is answered 400
+  #     completion; embeddings has no cancellation path and keeps registering
+  #     when it starts, while /v1/audio/transcriptions registers at accept for
+  #     its self-ASR arms, which compose the token; a body that is not JSON is
+  #     answered 400
   #     before the request is queued, and a non-string request_id gets a
   #     generated one, as upstream does since v1.0.13. A route that parses its
   #     own raw body (System One) takes no request_id from it, as upstream's
@@ -399,7 +402,7 @@ stdenv.mkDerivation (finalAttrs: {
   # fixes the throwing dump of a handler's streamed chunk and response body,
   # the status mapping, model substitution, leaking exception text, reporting
   # the no-model sentinel in /api/ps, classifying /api/chat decode faults as
-  # client errors, the unsynchronised /api/ps read of the embedding model, a
+  # client errors, /api/ps not listing the served embedding model, a
   # pre-accept reset killing the accept loop, answering a malformed
   # model_list.json entry as a
   # client error, ignoring a prefill cancel in Qwen3_5_Omni::insert and in the

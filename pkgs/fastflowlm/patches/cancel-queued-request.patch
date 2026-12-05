@@ -21,22 +21,27 @@ diff --git a/src/common/AutoModel/automodel.cpp b/src/common/AutoModel/automodel
 diff --git a/src/server/server.cpp b/src/server/server.cpp
 --- a/src/server/server.cpp
 +++ b/src/server/server.cpp
-@@ -256,6 +256,20 @@ int AcceleratorAccessManager::get_active_npu_requests() {
+@@ -256,6 +256,25 @@ int AcceleratorAccessManager::get_active_npu_requests() {
      return g_npu_active_requests.load();
  }
  
 +// Routes whose handler composes the request's cancellation token into its
-+// generation loop (the predicate passed to insert()/generate()). Only those can
-+// act on a cancel, so only those register while queued. The other NPU routes
-+// (embeddings, audio) have no cancellation path, so registering them before they
-+// run would answer POST /api/cancel with cancelled:true and then run them in
-+// full; they keep registering when they start, as before. Keep in sync with
-+// requires_npu_access() in server.hpp and the handler signatures in rest_handler.hpp.
++// generation loop (the predicate passed to insert()/generate()/transcribe()).
++// Only those can act on a cancel, so only those register while queued. The
++// other NPU routes (embeddings, systemone, decisions) have no cancellation
++// path, so registering them before they run would answer POST /api/cancel with
++// cancelled:true and then run them in full; they keep registering when they
++// start, as before. Audio is listed for its self-ASR arms, which compose the
++// token; its whisper arm does not, but a transcription's request_id is
++// server-generated and never returned, so /api/cancel cannot reach it either
++// way. Keep in sync with requires_npu_access() in server.hpp and the handler
++// signatures in rest_handler.hpp.
 +static bool handler_honours_cancel(const std::string& key) {
 +    return key == "POST /api/generate" ||
 +           key == "POST /api/chat" ||
 +           key == "POST /v1/chat/completions" ||
-+           key == "POST /v1/completions";
++           key == "POST /v1/completions" ||
++           key == "POST /v1/audio/transcriptions";
 +}
 +
  ///@brief HttpSession class implementation

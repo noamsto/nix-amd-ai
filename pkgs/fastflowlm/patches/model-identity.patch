@@ -49,7 +49,7 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
              header_print("Error", "Failed to load default model: " + default_model_tag);
          }
      }
-@@ -677,24 +709,72 @@ RestHandler::~RestHandler() = default;
+@@ -677,24 +709,77 @@ RestHandler::~RestHandler() = default;
  
  ///@brief Ensure the model is loaded
  ///@param model_tag the model tag
@@ -65,8 +65,10 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 -    if (model_tag == "model-faker") {
 -        return auto_chat_engine != nullptr;
 +///@param model_field_present whether the request actually carried a "model" key
++///@param allow_asr true only for /v1/audio/transcriptions' self-ASR load, which may take the ASR-only r2t2 family
 +RestHandler::ModelLoad RestHandler::ensure_model_loaded(const std::string& model_tag, bool model_field_present,
-+                                                        const std::string& request_backend, std::string* refusal) {
++                                                        const std::string& request_backend, std::string* refusal,
++                                                        bool allow_asr) {
 +    // current_model_tag holds the rectified tag, so a prefixed ("Ollama/x:1b") or
 +    // bare ("x") spelling of the loaded model must be normalised to compare equal.
 +    // rectify_model_tag() indexes config by type: only safe for a supported tag.
@@ -92,8 +94,10 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 +                              current_model_tag + "' stays loaded");
 +        return ModelLoad::Unknown;
 +    }
-+    // embed-gemma, whisper-v3 and d3 are in the model list, but resolve_model_load()
-+    // substitutes Llama for them instead of refusing. A model_list.json entry
++    // embed-gemma, whisper-v3, d3 and r2t2 are in the model list, but
++    // resolve_model_load() substitutes Llama for the first three instead of
++    // refusing. r2t2 is ASR-only: /v1/audio/transcriptions loads it itself
++    // (allow_asr), so every other route must refuse it. A model_list.json entry
 +    // missing details.family, or with a non-string one, is a server-side config
 +    // fault; fail the load like the reads below instead of letting the
 +    // json::exception surface as a client error. Resolved before anything is
@@ -109,7 +113,8 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 +        header_print("ERROR", "model '" + ensure_tag + "' has a malformed model-list entry: " + std::string(e.what()));
 +        return ModelLoad::LoadFailed;
 +    }
-+    if (embedding || family == "whisper-v3" || family == "embed-gemma" || family == "d3") {
++    if (embedding || family == "whisper-v3" || family == "embed-gemma" || family == "d3" ||
++        (family == "r2t2" && !allow_asr)) {
 +        header_print("ERROR", "model '" + ensure_tag + "' is not a chat model -- refusing; '" +
 +                              current_model_tag + "' stays loaded");
 +        return ModelLoad::NotChatModel;
@@ -134,7 +139,7 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
  
          auto* device = plan.prepare_device(npu_device_inst, power_mode);
          switch (downloader.is_model_downloaded(plan.tag, false, /*fast_check=*/true)) {
-@@ -739,14 +819,14 @@ bool RestHandler::ensure_model_loaded(const std::string& model_tag,
+@@ -739,14 +824,14 @@ bool RestHandler::ensure_model_loaded(const std::string& model_tag,
          }
          auto_chat_engine = std::move(engine);
          loaded_selection = std::move(plan.selection);
@@ -151,7 +156,7 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
  }
  
  // Validate selection before loading can release the current engine. A known
-@@ -1018,13 +1098,8 @@ void RestHandler::handle_generate(const json& request,
+@@ -1018,13 +1103,8 @@ void RestHandler::handle_generate(const json& request,
          int length_limit = request.value("max_tokens", 4096);
          auto load_start_time = time_utils::now();
          // TODO: Use Another Check Function avoid loading again
@@ -167,7 +172,7 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
              return;
          }
          auto load_end_time = time_utils::now();
-@@ -1151,17 +1226,12 @@ void RestHandler::handle_chat(const json& request,
+@@ -1151,17 +1231,12 @@ void RestHandler::handle_chat(const json& request,
          int length_limit = options.value("num_predict", 4096);
  
          auto load_start_time = time_utils::now();
@@ -188,7 +193,7 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
          configure_chat_engine_parameters(options, request);
  
          // messages = normalize_messages(messages);
-@@ -1505,17 +1575,34 @@ void RestHandler::run_chat_turn(const json& request, chat_sink& sink,
+@@ -1505,17 +1580,34 @@ void RestHandler::run_chat_turn(const json& request, chat_sink& sink,
              return;
          }
  
@@ -228,7 +233,7 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
              return;
          }
          auto load_end_time = time_utils::now();
-@@ -1632,7 +1719,7 @@ void RestHandler::run_chat_turn(const json& request, chat_sink& sink,
+@@ -1632,7 +1724,7 @@ void RestHandler::run_chat_turn(const json& request, chat_sink& sink,
              }
          }
  
@@ -237,16 +242,18 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
              current_messages = convert_tool_responses_gemma4(current_messages);
          }
  
-@@ -1888,7 +1975,7 @@ void RestHandler::handle_openai_audio_transcriptions(const json& request,
+@@ -1888,7 +1980,9 @@ void RestHandler::handle_openai_audio_transcriptions(const json& request,
          } else if (!model.empty() && supported_models.is_model_supported(supported_models.rectify_model_tag(model))) {
              auto [asr_tag, asr_info] = this->supported_models.get_model_info(model);
              if (asr_info.contains("details") && asr_info["details"].value("family", "") == "r2t2") {
 -                if (!ensure_model_loaded(model)) throw std::runtime_error("failed to load " + model);
-+                if (ensure_model_loaded(model) != ModelLoad::Ok) throw std::runtime_error("failed to load " + model);
++                if (ensure_model_loaded(model, /*model_field_present=*/false, /*request_backend=*/"",
++                                        /*refusal=*/nullptr, /*allow_asr=*/true) != ModelLoad::Ok)
++                    throw std::runtime_error("failed to load " + model);
                  self_asr = dynamic_cast<Qwen3_ASR*>(this->auto_chat_engine.get());
              }
          }
-@@ -2052,17 +2139,26 @@ void RestHandler::handle_openai_completion(const json& request,
+@@ -2052,17 +2146,26 @@ void RestHandler::handle_openai_completion(const json& request,
              return;
          }
  
@@ -293,14 +300,15 @@ diff --git a/src/server/rest_handler.hpp b/src/server/rest_handler.hpp
      RestHandler(model_list& models, ModelDownloader& downloader, program_args_t& args,
                  flm_rt::device* npu_device);
      ~RestHandler();
-@@ -124,8 +128,8 @@ public:
+@@ -124,8 +128,9 @@ public:
          std::shared_ptr<CancellationToken> cancellation_token = nullptr);
  
  private:
 -    bool ensure_model_loaded(const std::string& model_tag,
 -                             const std::string& request_backend = "", std::string* refusal = nullptr);
 +    ModelLoad ensure_model_loaded(const std::string& model_tag, bool model_field_present = false,
-+                                  const std::string& request_backend = "", std::string* refusal = nullptr);
++                                  const std::string& request_backend = "", std::string* refusal = nullptr,
++                                  bool allow_asr = false);
      std::optional<json> generation_model_error(const std::string& model_tag);
      void ensure_asr_model_loaded(const std::string& model_tag);
      void ensure_embed_model_loaded(const std::string& model_tag);

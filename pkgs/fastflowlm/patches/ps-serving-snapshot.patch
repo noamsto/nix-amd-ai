@@ -77,15 +77,17 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 diff --git a/src/server/rest_handler.hpp b/src/server/rest_handler.hpp
 --- a/src/server/rest_handler.hpp
 +++ b/src/server/rest_handler.hpp
-@@ -131,6 +131,8 @@ private:
+@@ -131,8 +131,10 @@ private:
      ModelLoad ensure_model_loaded(const std::string& model_tag, bool model_field_present = false,
-                                   const std::string& request_backend = "", std::string* refusal = nullptr);
+                                   const std::string& request_backend = "", std::string* refusal = nullptr,
+                                   bool allow_asr = false);
      std::optional<json> generation_model_error(const std::string& model_tag);
 +    void publish_serving_embedding_tag(std::string tag);
 +    std::string serving_embedding_tag_snapshot() const;
      void ensure_asr_model_loaded(const std::string& model_tag);
      void ensure_embed_model_loaded(const std::string& model_tag);
      void ensure_decision_model_loaded(const std::string& model_tag);
+     void configure_chat_engine_parameters(const json& options, const json& request,
 @@ -160,6 +162,12 @@ private:
      std::mutex model_info_mutex;
      std::string current_model_tag = "model-faker";

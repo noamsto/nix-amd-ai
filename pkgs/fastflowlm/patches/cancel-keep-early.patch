@@ -25,6 +25,14 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
              sink.on_begin({model, true});
              // declared first, so it outlives the stream whose flush hook reads it
              std::unique_ptr<chat_logprobs_aligner> logprobs;
+@@ -2066,7 +2063,6 @@ void RestHandler::handle_openai_audio_transcriptions(const json& request,
+                 header_print("FLM", "Transforming audio to text, streaming (" << model << ")...");
+                 chat_meta_info_t asr_meta;
+                 asr_meta.max_prefill_len = this->prefill_chunk_len;
+-                cancellation_token->reset();
+                 auto sse = [&send_streaming_response](const json& event, bool final) { send_streaming_response(json("data: " + event.dump() + "\n\n"), final); };
+                 const int chunk_ms = form_int("chunk_size_ms", 1000);
+                 const int lookahead_ms = form_int("lookahead_ms", 160);
 @@ -2245,7 +2242,6 @@ void RestHandler::handle_openai_completion(const json& request,
          header_print("FLM", "Start generating...");
  
