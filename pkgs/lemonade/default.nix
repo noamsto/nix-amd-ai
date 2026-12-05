@@ -40,7 +40,7 @@
     owner = "lemonade-sdk";
     repo = "lemonade";
     rev = "v${version}";
-    hash = "sha256-eL7vhEmcDmSuevcfW6Cxw6a9cOiKinG3eJmNojCeIDQ=";
+    hash = "sha256-t8RpMr7CBeMl9i/NlEm/K0Wox5CZaMn8IS3bDCvr4O4=";
   };
 
   web-app = callPackage ./web-app.nix {inherit src version;};
@@ -178,18 +178,19 @@ in stdenv.mkDerivation {
                                 }
                                 return true;'
 
-    # The HF-variant pull path gates GGUF architectures through this static,
-    # sorted allowlist. Our llama-cpp is pinned past lemonade's shipped refs and
-    # loads inkling2_loop (Inkling-2-Mini), which the list lacks, so pulls
-    # would be refused. Keep byte-wise sorted (binary_search) and bump the size.
-    substituteInPlace src/cpp/include/lemon/llamacpp_architectures_generated.h \
-      --replace-fail \
-        'std::array<std::string_view, 168> names' \
-        'std::array<std::string_view, 169> names' \
-      --replace-fail \
-        '"internlm2",' \
-        '"inkling2_loop",
-    "internlm2",'
+    # The HF-variant pull path gates GGUF architectures through this static
+    # allowlist (#367): GET /api/v1/pull/variants refuses a repo whose GGUF
+    # architecture is missing from it, so an absent entry is a runtime
+    # `lemonade pull` refusal nothing else in this derivation would notice.
+    # Upstream generates the list from the llama.cpp refs it ships and names
+    # them in the header's banner; the llama.cpp we build is the one
+    # `llamaCppPin` in flake.nix names, so check that banner on every bump.
+    # If this guard fires, re-add the entry byte-wise sorted — the lookup is
+    # std::binary_search — with the declared array size bumped to match. Only
+    # the variant-browsing route is gated; a plain POST /api/v1/pull with an
+    # explicit checkpoint is not (#367).
+    grep -q '"inkling2_loop"' src/cpp/include/lemon/llamacpp_architectures_generated.h \
+      || { echo "ERROR: lemonade's llama.cpp architecture allowlist lacks inkling2_loop, which our llama-cpp pin serves; re-add the allowlist injection (sorted, array size bumped). See noamsto/nix-amd-ai#367." >&2; exit 1; }
 
     # Never fetch lemonade's downloaded "TheRock" ROCm runtime: it prepends its
     # lib/ to LD_LIBRARY_PATH for rocm-stable, shadowing our nix sd-server /

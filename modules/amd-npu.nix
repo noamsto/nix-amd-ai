@@ -745,6 +745,13 @@ in {
           through unchanged, which means a typo of a known key is treated as an
           unknown option and ignored by lemonade rather than rejected. A key set
           to `null` is pruned, not written.
+
+          Setting the same option through lemonade's REST API instead of this
+          option is a different permission: since 2026.49.0 a request body
+          carrying `*_args` needs the admin API key and gets 403 without it.
+          This module writes recipe options into `recipe_options.json` when it
+          starts lemond, so it never takes that path, and it exposes no knob for
+          either API key.
         '';
       };
 

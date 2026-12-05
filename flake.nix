@@ -103,9 +103,9 @@
     # resolved commit). Drop the pin, don't raise it, once nixpkgs catches up:
     # the assert fails eval when nixpkgs' own build is newer than the pin.
     llamaCppPin = pkgs: pkg: let
-      pinTag = "b12653";
+      pinTag = "b12927";
       pinBuildNumber = pkgs.lib.removePrefix "b" pinTag;
-      pinCommit = "7d9b931";
+      pinCommit = "7650021";
       prefix = "-DLLAMA_BUILD_NUMBER:STRING=";
       nixpkgsBuild = pkgs.lib.toInt (pkgs.lib.removePrefix prefix (builtins.head (builtins.filter (pkgs.lib.hasPrefix prefix) pkg.cmakeFlags)));
     in
@@ -118,7 +118,7 @@
             owner = "ggml-org";
             repo = "llama.cpp";
             tag = pinTag;
-            hash = "sha256-NOoGrWOoTVVEtzr2hGjGQzh1LRgIXiiKa77IzwJnp9Y=";
+            hash = "sha256-Ke23ny34IwDpvbopiASk3W5aOMWRkQZXp6TFilDsAR0=";
           };
           # nixpkgs bakes its own build number/commit into `--version` and
           # `/props` as plain -D flags (the release tarball carries no .git for
@@ -2234,6 +2234,11 @@
                   # A per-request strata_args must not override a flag the shim
                   # consumes itself (its argparse is last-wins): the backend
                   # rejects the reserved host/port/model/ctx flags before spawn.
+                  # Keyless lemond only: 2026.50.2 gates request-supplied *_args
+                  # behind the admin API key, so with LEMONADE_API_KEY or
+                  # LEMONADE_ADMIN_API_KEY set this POST is 403'd before the
+                  # reserved-flag rejection runs, and machine.fail cannot tell
+                  # the two apart.
                   machine.succeed("lemonade --port 13305 unload user.strata-test")
                   machine.fail(
                       "curl -fsS -X POST http://127.0.0.1:13305/api/v1/load "
