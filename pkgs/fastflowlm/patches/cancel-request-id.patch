@@ -1,7 +1,7 @@
 diff --git a/src/server/server.cpp b/src/server/server.cpp
 --- a/src/server/server.cpp
 +++ b/src/server/server.cpp
-@@ -15,6 +15,8 @@
+@@ -16,6 +16,8 @@
  #include <iomanip>
  #include <locale>
  #include <array>
@@ -10,7 +10,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
  
  namespace {
  /// Serialize an error body. Error text can carry raw request bytes (a parse error quotes the
-@@ -210,6 +212,19 @@
+@@ -212,6 +214,19 @@ void brief_print_message_response(nlohmann::json request) {
  
  }
  
@@ -28,9 +28,9 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
 +}
 +
  // NPU Access Manager implementation
- bool NPUAccessManager::try_acquire_npu_access() {
+ bool AcceleratorAccessManager::try_acquire_npu_access() {
      std::lock_guard<std::mutex> lock(g_npu_access_mutex);
-@@ -896,14 +911,14 @@
+@@ -905,14 +920,14 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
          auto cancellation_token = std::make_shared<CancellationToken>(session);
          session->set_cancellation_token(cancellation_token);
  

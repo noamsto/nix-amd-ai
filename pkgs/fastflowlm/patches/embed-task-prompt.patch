@@ -1,14 +1,15 @@
 diff --git a/src/server/embedding_handler.cpp b/src/server/embedding_handler.cpp
 --- a/src/server/embedding_handler.cpp
 +++ b/src/server/embedding_handler.cpp
-@@ -6,6 +6,58 @@
+@@ -6,6 +6,63 @@
  #include "rest_handler.hpp"
  #include "http_guard.hpp"
  
 +// The names a request may give a task prompt in "prompt_name", or its alias
-+// "task_type", and the "task" each one stands for. Gemma_Embedding reads only
-+// "task", so without this mapping the two fields would be ignored and the
-+// vector would silently carry the query prefix.
++// "task_type", and the "task" each one stands for. The embedding provider
++// reads only the "task" of each input item, so without this mapping the two
++// fields would be ignored and the vector would silently carry the query
++// prefix.
 +static const std::pair<const char*, const char*> kTaskAliases[] = {
 +    {"query", "query"}, {"search_query", "query"}, {"Retrieval-query", "query"},
 +    {"document", "document"}, {"search_document", "document"}, {"Retrieval-document", "document"},
@@ -19,11 +20,13 @@ diff --git a/src/server/embedding_handler.cpp b/src/server/embedding_handler.cpp
 +    {"code_retrieval", "code_retrieval"},
 +};
 +
-+// Folds "prompt_name" and "task_type" into item["task"]. Both are checked: sending both is fine
-+// only when they name the same task, and a "task" beside them must agree too. Returns the 400 body
-+// for a value that is not a string, is not an accepted name, or disagrees; a name the model has no
-+// prompt for (e.g. BitextMining) is refused here rather than embedded under a substitute.
-+static std::optional<json> resolve_task_prompt(json& item) {
++// Resolves "prompt_name" and "task_type" to the task set on every input item. Both are checked:
++// sending both is fine only when they name the same task, and an input item's own "task" beside
++// them must agree too. Returns the 400 body for a value that is not a string, is not an accepted
++// name, or disagrees; a name the model has no prompt for (e.g. BitextMining) is refused here
++// rather than embedded under a substitute. Leaves task empty when neither field is sent, so a
++// request that names its task only per input item is untouched.
++static std::optional<json> resolve_task_prompt(const json& request, std::string& task) {
 +    const auto invalid = [](const std::string& field, const std::string& message) {
 +        return json{{"error", {{"message", message},
 +                               {"type", "invalid_request_error"},
@@ -33,10 +36,9 @@ diff --git a/src/server/embedding_handler.cpp b/src/server/embedding_handler.cpp
 +    std::string accepted;
 +    for (const auto& alias : kTaskAliases) accepted += (accepted.empty() ? "" : ", ") + std::string(alias.first);
 +
-+    std::string resolved;
 +    for (const char* field : {"prompt_name", "task_type"}) {
-+        const auto it = item.find(field);
-+        if (it == item.end()) continue;
++        const auto it = request.find(field);
++        if (it == request.end()) continue;
 +        if (!it->is_string())
 +            return invalid(field, std::string("'") + field + "' must be a string, one of [" + accepted + "]");
 +        const std::string name = it->get<std::string>();
@@ -45,38 +47,44 @@ diff --git a/src/server/embedding_handler.cpp b/src/server/embedding_handler.cpp
 +            if (name == alias.first) { mapped = alias.second; break; }
 +        if (!mapped)
 +            return invalid(field, "unknown " + std::string(field) + " '" + name + "'. Known: [" + accepted + "]");
-+        if (!resolved.empty() && resolved != mapped)
++        if (!task.empty() && task != mapped)
 +            return invalid(field, "'prompt_name' and 'task_type' are aliases and disagree; send one, or the same task in both");
-+        resolved = mapped;
++        task = mapped;
 +    }
-+    if (resolved.empty()) return std::nullopt;
-+    const auto task = item.find("task");
-+    if (task != item.end() && !(task->is_string() && task->get<std::string>() == resolved))
-+        return invalid("task", "'task' disagrees with 'prompt_name'/'task_type' (" + resolved + "); send one, or the same task in all");
-+    item["task"] = resolved;
++    if (task.empty()) return std::nullopt;
++    const auto disagrees = [&task](const json& item) {
++        return item.is_object() && item.contains("task") &&
++               !(item.at("task").is_string() && item.at("task").get<std::string>() == task);
++    };
++    const auto& input = request.at("input");
++    if (input.is_array() ? std::any_of(input.begin(), input.end(), disagrees) : disagrees(input))
++        return invalid("task", "'task' disagrees with 'prompt_name'/'task_type' (" + task + "); send one, or the same task in all");
 +    return std::nullopt;
 +}
 +
  ///@brief Ensure the embed model is loaded
  ///@param model_tag the model tag
  void RestHandler::ensure_embed_model_loaded(const std::string& model_tag) {
-@@ -51,6 +103,11 @@
-             send_response(*bad);
+@@ -58,6 +115,11 @@ void RestHandler::handle_embeddings(const json& request,
              return;
          }
-+        json item_request = request;
-+        if (auto bad = resolve_task_prompt(item_request)) {
+         if (cancelled()) throw EmbeddingCancelled();
++        std::string task;
++        if (auto bad = resolve_task_prompt(request, task)) {
 +            send_response(*bad);
 +            return;
 +        }
          std::lock_guard lock(embedding_mutex);
          std::string model = request.at("model");
          const auto& input = request.at("input");
-@@ -58,7 +115,6 @@
-         ensure_embed_model_loaded(model);
-         json embedding_data = json::array();
-         uint64_t prompt_tokens = 0;
--        json item_request = request;
+@@ -71,6 +133,10 @@ void RestHandler::handle_embeddings(const json& request,
          for (size_t i = 0; i < inputs.size(); ++i) {
-             if (cancelled()) return;
+             if (cancelled()) throw EmbeddingCancelled();
              item_request["input"] = inputs[i];
++            if (!task.empty()) {
++                if (!item_request["input"].is_object()) item_request["input"] = json{{"text", inputs[i]}};
++                item_request["input"]["task"] = task;
++            }
+             auto result = auto_embedding_engine->embed(item_request, cancelled);
+             prompt_tokens += result.prompt_tokens;
+             embedding_data.push_back({

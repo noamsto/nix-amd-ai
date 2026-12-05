@@ -1,7 +1,7 @@
 diff --git a/src/common/AutoModel/automodel.cpp b/src/common/AutoModel/automodel.cpp
 --- a/src/common/AutoModel/automodel.cpp
 +++ b/src/common/AutoModel/automodel.cpp
-@@ -606,6 +606,16 @@
+@@ -595,6 +595,16 @@ bool AutoModel::_shared_insert(chat_meta_info_t& meta_info, std::vector<int>& to
          this->_begin_turn(meta_info, tokens);
      }
  
@@ -21,28 +21,33 @@ diff --git a/src/common/AutoModel/automodel.cpp b/src/common/AutoModel/automodel
 diff --git a/src/server/server.cpp b/src/server/server.cpp
 --- a/src/server/server.cpp
 +++ b/src/server/server.cpp
-@@ -254,6 +254,20 @@
+@@ -256,6 +256,25 @@ int AcceleratorAccessManager::get_active_npu_requests() {
      return g_npu_active_requests.load();
  }
  
 +// Routes whose handler composes the request's cancellation token into its
-+// generation loop (the predicate passed to insert()/generate()). Only those can
-+// act on a cancel, so only those register while queued. The other NPU routes
-+// (embeddings, audio) have no cancellation path, so registering them before they
-+// run would answer POST /api/cancel with cancelled:true and then run them in
-+// full; they keep registering when they start, as before. Keep in sync with
-+// requires_npu_access() in server.hpp and the handler signatures in rest_handler.hpp.
++// generation loop (the predicate passed to insert()/generate()/transcribe()).
++// Only those can act on a cancel, so only those register while queued. The
++// other NPU routes (embeddings, systemone, decisions) have no cancellation
++// path, so registering them before they run would answer POST /api/cancel with
++// cancelled:true and then run them in full; they keep registering when they
++// start, as before. Audio is listed for its self-ASR arms, which compose the
++// token; its whisper arm does not, but a transcription's request_id is
++// server-generated and never returned, so /api/cancel cannot reach it either
++// way. Keep in sync with requires_npu_access() in server.hpp and the handler
++// signatures in rest_handler.hpp.
 +static bool handler_honours_cancel(const std::string& key) {
 +    return key == "POST /api/generate" ||
 +           key == "POST /api/chat" ||
 +           key == "POST /v1/chat/completions" ||
-+           key == "POST /v1/completions";
++           key == "POST /v1/completions" ||
++           key == "POST /v1/audio/transcriptions";
 +}
 +
  ///@brief HttpSession class implementation
  ///@param socket the socket
  ///@param server the server
-@@ -752,16 +766,31 @@
+@@ -754,16 +768,31 @@ void WebServer::stop() {
  ///@brief register active request
  ///@param request_id the request ID
  ///@param token the cancellation token
@@ -78,7 +83,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
  }
  
  ///@brief cancel request
-@@ -909,58 +938,43 @@
+@@ -918,58 +947,43 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
      // Decide if this handler needs exclusive NPU access.
      bool needs_npu = requires_npu_access(std::string(req.method_string()), path);
  
@@ -93,7 +98,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
 +            request_json = json::parse(req.body());
 +    }
 +    catch (const std::exception& e) {
-+        header_print("LOG", "Invalid JSON request body: " + json_log::what(e));
++        header_print("LOG", "Invalid JSON request body: " + json_log::what(e, flm::log_privacy::content_enabled()));
 +        res.result(http::status::bad_request);
 +        res.body() = dump_error_body(json{ {"error", {
 +            {"message", "Invalid JSON: " + json_log::what(e)},
@@ -116,7 +121,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
 +        (bool is_deferred, std::shared_ptr<CancellationToken> cancellation_token, std::string request_id) {
          auto& req_ref = *req_ptr;
          auto& res_ref = *res_ptr;
-         NPURequestCompletionGuard completion([this, needs_npu] {
+         AcceleratorRequestCompletionGuard completion([this, needs_npu] {
              if (needs_npu) process_next_npu_request();
          });
  
@@ -132,7 +137,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
 -            }
 -        }
 -        catch (const std::exception& e) {
--            header_print("LOG", "Invalid JSON request body: " + json_log::what(e));
+-            header_print("LOG", "Invalid JSON request body: " + json_log::what(e, flm::log_privacy::content_enabled()));
 -            res_ref.result(http::status::bad_request);
 -            res_ref.body() = dump_error_body(json{ {"error", {
 -                {"message", "Invalid JSON: " + json_log::what(e)},
@@ -164,7 +169,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
  
          // catch is_deferred 
          auto send_response = [res_ptr, session, this, request_id, needs_npu, is_deferred, cancellation_token](const json& response_data) {
-@@ -1010,7 +1024,7 @@
+@@ -1019,7 +1033,7 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
              }
              response_ref.prepare_payload();
              cancellation_token->complete();
@@ -173,7 +178,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
  
              if (is_deferred && session) {
                  session->write_response_from_callback();
-@@ -1026,7 +1040,7 @@
+@@ -1035,7 +1049,7 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
                  session->write_streaming_response(data, is_final);
              }
              if (is_final) {
@@ -182,7 +187,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
              }
          };
  
-@@ -1037,7 +1051,7 @@
+@@ -1046,7 +1060,7 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
              // A route that parses the body itself (any Content-Type) got a malformed one: 400.
              // A parse error on anything else (model output, a file) stays a 500.
              cancellation_token->complete();
@@ -191,7 +196,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
  
              const bool bad_body = !json::accept(req_ref.body());
              if (!bad_body) header_print("ERROR", "Handler exception: " + std::string(e.what()));
-@@ -1057,7 +1071,7 @@
+@@ -1066,7 +1080,7 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
          }
          catch (const std::exception& e) {
              cancellation_token->complete();
@@ -200,7 +205,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
  
              res_ref.result(http::status::internal_server_error);
              header_print("ERROR", "Handler exception: " + std::string(e.what()));
-@@ -1071,7 +1085,7 @@
+@@ -1080,7 +1094,7 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
          }
          catch (...) {
              cancellation_token->complete();
@@ -209,7 +214,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
  
              res_ref.result(http::status::internal_server_error);
              res_ref.body() = dump_error_body(json{ {"error", "Unknown handler exception"} });
-@@ -1087,8 +1101,39 @@
+@@ -1096,20 +1110,57 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
  
      // --- Logic to run or queue the task ---
  
@@ -250,25 +255,21 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
          return false;
      }
  
-@@ -1096,13 +1141,20 @@
-         if (needs_npu) {
-             header_print("🟢 ", "NPU Locked!");
-         }
+-    const auto admission = npu_request_coordinator_.admit([this, process_task]() { process_task(true); },
++    // Registered before the request is admitted, so a cancel can reach the request
++    // while it waits. A request with the same id may still be running; if the
++    // queue is full, its token is restored to the slot below.
++    const auto [cancellation_token, request_id, previous] = prepare();
++    const auto admission = npu_request_coordinator_.admit([this, process_task, cancellation_token, request_id]() { process_task(true, cancellation_token, request_id); },
+                                                           [] { return AcceleratorAccessManager::try_acquire_npu_access(); });
+     if (admission == AcceleratorRequestCoordinator::Admission::run_now) {
+         header_print("🟢 ", "Accelerator locked");
 -        process_task(false); //  return false
-+        const auto [cancellation_token, request_id, previous] = prepare();
 +        process_task(false, cancellation_token, request_id); //  return false
          return false;
      }
  
--    if (!npu_request_coordinator_.try_enqueue([this, process_task]() {
--            process_task(true);
-+    // Registered before it is enqueued, so a cancel can reach the request
-+    // while it waits. A request with the same id may still be running; if the
-+    // queue is full, its token is restored to the slot below.
-+    const auto [cancellation_token, request_id, previous] = prepare();
-+    if (!npu_request_coordinator_.try_enqueue([this, process_task, cancellation_token, request_id]() {
-+            process_task(true, cancellation_token, request_id);
-         })) {
+     if (admission == AcceleratorRequestCoordinator::Admission::queue_full) {
 +        unregister_active_request(request_id, cancellation_token, previous);
 +        cancellation_token->complete();
          res.result(http::status::service_unavailable);
@@ -277,7 +278,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
 diff --git a/src/server/server.hpp b/src/server/server.hpp
 --- a/src/server/server.hpp
 +++ b/src/server/server.hpp
-@@ -215,8 +215,9 @@
+@@ -230,8 +230,9 @@ public:
                         std::shared_ptr<HttpSession> session);
  
      // Request tracking methods

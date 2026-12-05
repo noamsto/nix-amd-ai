@@ -1,7 +1,7 @@
 diff --git a/src/include/model_list.hpp b/src/include/model_list.hpp
 --- a/src/include/model_list.hpp
 +++ b/src/include/model_list.hpp
-@@ -197,6 +197,13 @@
+@@ -198,6 +198,13 @@ class model_list {
                  if (!models.contains(model_type) || models.at(model_type).empty()) {
                      return new_tag;
                  }
@@ -18,7 +18,7 @@ diff --git a/src/include/model_list.hpp b/src/include/model_list.hpp
 diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 --- a/src/server/rest_handler.cpp
 +++ b/src/server/rest_handler.cpp
-@@ -799,7 +799,15 @@
+@@ -745,7 +745,15 @@ RestHandler::ModelLoad RestHandler::ensure_model_loaded(const std::string& model
      // rectify_model_tag() indexes config by type: only safe for a supported tag.
      std::string ensure_tag = supported_models.cut_tag(model_tag);
      if (supported_models.is_model_supported(ensure_tag)) {
@@ -35,7 +35,7 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
      }
      // "model-faker" is the sentinel for `flm serve` started without a chat model,
      // and the handlers default `model` to current_model_tag -- so a request naming
-@@ -838,6 +846,30 @@
+@@ -777,6 +785,30 @@ RestHandler::ModelLoad RestHandler::ensure_model_loaded(const std::string& model
          auto [info_tag, info] = supported_models.get_model_info(ensure_tag);
          embedding = is_embedding_model(info);  // an extension's embedding entry has its own family
          family = info["details"]["family"];

@@ -9,7 +9,7 @@ diff --git a/src/include/lm_config.hpp b/src/include/lm_config.hpp
  
  /// \brief read one parameter out of a config json
  /// \note Same semantics as JSON_GET (missing OR null falls back to the default),
-@@ -117,8 +118,7 @@
+@@ -117,8 +118,7 @@ class LM_Config{
              flm::file_access::ObserveOpen(config_path);
              std::ifstream file(config_path);
              if (!file.is_open()){
@@ -22,7 +22,7 @@ diff --git a/src/include/lm_config.hpp b/src/include/lm_config.hpp
 diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 --- a/src/server/rest_handler.cpp
 +++ b/src/server/rest_handler.cpp
-@@ -748,7 +748,15 @@
+@@ -695,7 +695,15 @@ RestHandler::RestHandler(model_list& models, ModelDownloader& downloader, progra
      }
  #endif
      if (args.embed && !embedding_only) {
@@ -39,10 +39,12 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
      }
  
      if (!args.decision.empty()) {
-@@ -977,27 +985,35 @@
+@@ -908,47 +916,58 @@ std::optional<json> RestHandler::generation_model_error(const std::string& model
  void RestHandler::ensure_asr_model_loaded(const std::string& model_tag) {
  #ifndef FASTFLOWLM_LINUX_LIMITED_MODELS
      std::string ensure_tag = model_tag;
+-    const bool sidecar_r2t2 = this->supported_models.get_model_info(ensure_tag).second
+-        .value("details", json::object()).value("family", std::string()) == "r2t2";
 -    switch (downloader.is_model_downloaded(ensure_tag, false, /*fast_check=*/true)) {
 -        case ModelDownloader::ModelStatus::Ready:
 -            break;
@@ -55,7 +57,25 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 -            this->asr = false;
 -            return;
 -    }
--    this->whisper_engine = std::make_unique<Whisper>(this->npu_device_inst);
+-    if (sidecar_r2t2) {
+-        // r2t2 transcribes by itself: load it as a second engine beside the chat model
+-        try {
+-            auto [tag, engine] = get_auto_model(ensure_tag, supported_models, npu_device_inst, "", power_mode);
+-            auto [new_tag, info] = this->supported_models.get_model_info(tag);
+-            engine->set_server_mode(true);
+-            engine->load_model(this->supported_models.get_load_path(new_tag), info, -1, this->preemption, "");
+-            engine->save_request_settings();
+-            this->asr_sidecar_engine = std::move(engine);
+-            this->asr_sidecar_tag = tag;
+-        }
+-        catch (const std::exception& e) {
+-            header_print("ERROR", "Failed to load ASR model: " + std::string(e.what()));
+-            exit(EXIT_FAILURE);
+-        }
+-        return;
+-    }
+-    auto* device = utils::require_npu_device(npu_device_inst, power_mode);
+-    this->whisper_engine = std::make_unique<Whisper>(device);
 -    auto [new_ensure_tag, whisper_model_info] = this->supported_models.get_model_info(ensure_tag);
 -    std::string whisper_model_path = this->supported_models.get_model_path(new_ensure_tag);
 +    // A malformed whisper-v3 entry (an absent config.json, or a non-array
@@ -63,6 +83,8 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 +    // log it, drop ASR, and keep serving chat models rather than aborting
 +    // startup.
      try {
++        const bool sidecar_r2t2 = this->supported_models.get_model_info(ensure_tag).second
++            .value("details", json::object()).value("family", std::string()) == "r2t2";
 +        switch (downloader.is_model_downloaded(ensure_tag, false, /*fast_check=*/true)) {
 +            case ModelDownloader::ModelStatus::Ready:
 +                break;
@@ -75,7 +97,28 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 +                this->asr = false;
 +                return;
 +        }
-+        this->whisper_engine = std::make_unique<Whisper>(this->npu_device_inst);
++        if (sidecar_r2t2) {
++            // r2t2 transcribes by itself: load it as a second engine beside the chat model
++            try {
++                auto [tag, engine] = get_auto_model(ensure_tag, supported_models, npu_device_inst, "", power_mode);
++                auto [new_tag, info] = this->supported_models.get_model_info(tag);
++                engine->set_server_mode(true);
++                engine->load_model(this->supported_models.get_load_path(new_tag), info, -1, this->preemption, "");
++                engine->save_request_settings();
++                this->asr_sidecar_engine = std::move(engine);
++                this->asr_sidecar_tag = tag;
++            }
++            catch (const std::exception& e) {
++                header_print("ERROR", "Failed to load ASR model: " + std::string(e.what()) +
++                                      "; serving without ASR");
++                this->asr_sidecar_engine.reset();
++                this->asr = false;
++                return;
++            }
++            return;
++        }
++        auto* device = utils::require_npu_device(npu_device_inst, power_mode);
++        this->whisper_engine = std::make_unique<Whisper>(device);
 +        auto [new_ensure_tag, whisper_model_info] = this->supported_models.get_model_info(ensure_tag);
 +        std::string whisper_model_path = this->supported_models.get_model_path(new_ensure_tag);
          this->whisper_engine->load_model(whisper_model_path, whisper_model_info, this->preemption);

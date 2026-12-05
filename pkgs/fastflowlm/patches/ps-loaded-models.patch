@@ -1,33 +1,46 @@
 diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 --- a/src/server/rest_handler.cpp
 +++ b/src/server/rest_handler.cpp
-@@ -1514,18 +1514,37 @@
-         
-         std::string expires_at = expires_ss.str();
-         
--        auto [new_current_model_tag, model_info] = supported_models.get_model_info(current_model_tag);
+@@ -1429,25 +1429,44 @@ void RestHandler::handle_ps(const json& request,
+             tag = current_model_tag;
+             backend_id = loaded_backend;
+         }
+-        auto info = supported_models.get_model_info(tag).second;
+-        auto& details = info["details"];
+-        if (!backend_id.empty()) {
+-            details["backend"] = backend_id;
+-            if (const auto device = flm::backend::device_for_backend(backend_id); !device.empty()) {
+-                details["device"] = device;
+-            }
+-        }
 -        json response = {
 -            {"models", json::array({
 -                {
--                    {"name", current_model_tag},
--                    {"model", current_model_tag},
--                    {"size", model_info["size"]},
--                    {"details", model_info["details"]},
+-                    {"name", tag},
+-                    {"model", tag},
+-                    {"size", info["size"]},
+-                    {"details", details},
 -                    {"expires_at", expires_at},
--                }
--            })}
--        };
 +        json models = json::array();
 +        // The tag is the "model-faker" sentinel with no chat model loaded, and
 +        // still is while the first load runs (the engine is set before the
 +        // tag); rectify_model_tag() is only safe for a supported tag.
-+        if (auto_chat_engine && supported_models.is_model_supported(current_model_tag)) {
-+            auto [new_current_model_tag, model_info] = supported_models.get_model_info(current_model_tag);
++        if (auto_chat_engine && supported_models.is_model_supported(tag)) {
++            auto info = supported_models.get_model_info(tag).second;
++            auto& details = info["details"];
++            if (!backend_id.empty()) {
++                details["backend"] = backend_id;
++                if (const auto device = flm::backend::device_for_backend(backend_id); !device.empty()) {
++                    details["device"] = device;
+                 }
+-            })}
+-        };
++            }
 +            models.push_back({
-+                {"name", current_model_tag},
-+                {"model", current_model_tag},
-+                {"size", model_info["size"]},
-+                {"details", model_info["details"]},
++                {"name", tag},
++                {"model", tag},
++                {"size", info["size"]},
++                {"details", details},
 +                {"expires_at", expires_at},
 +            });
 +        }

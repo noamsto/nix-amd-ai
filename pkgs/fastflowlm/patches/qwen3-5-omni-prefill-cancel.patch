@@ -1,8 +1,7 @@
 diff --git a/src/common/AutoModel/modeling_qwen3_5_omni.cpp b/src/common/AutoModel/modeling_qwen3_5_omni.cpp
-index a2533e4..985190a 100644
 --- a/src/common/AutoModel/modeling_qwen3_5_omni.cpp
 +++ b/src/common/AutoModel/modeling_qwen3_5_omni.cpp
-@@ -557,6 +557,10 @@ bool Qwen3_5_Omni::insert(chat_meta_info_t& meta_info, lm_uniform_input_t& input
+@@ -523,6 +523,10 @@ bool Qwen3_5_Omni::insert(chat_meta_info_t& meta_info, lm_uniform_input_t& input
      meta_info.cached_prompt_tokens = static_cast<int>(skip_count);
      meta_info.prompt_tokens = static_cast<int>(skip_count + tokens.size());
  
