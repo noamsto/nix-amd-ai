@@ -4,7 +4,7 @@
   writeShellScriptBin,
   uv,
 }: let
-  version = "0.26.0";
+  version = "0.27.1";
 
   # Upstream dropped the gaia-emr and gaia-code console scripts in 0.21.0
   # (changelog: "drop stale gaia-emr smoke check", amd/gaia#1563) and gaia-cli
