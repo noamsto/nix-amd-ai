@@ -96,6 +96,10 @@ One `foot` row per size (tool call, prefill 4K, decode 512), sampled by `footpri
 - A `/v1/stats` busy check returned `not found` on the engine port; the load gate and the signal
   file were the busy checks. lemond's resident model was loaded and answering after the last row (`Qwen3.8-Flash-Next-Strata`).
 
+- The last row ended at 11:06 and lemond's resident model was restored then; it was loaded and answering at about 11:26. At
+  11:29, after the run, the host's memory-pressure watchdog saw MemAvailable at 1.4 GiB, unloaded the resident Strata
+  model and loaded a smaller one. No row overlapped that event, and it is not an effect of any cache size here.
+
 ## Not measured
 
 - Quality: not rerun. #354 showed ΔKLD +0.0004 ± 0.0004 at 10000 against 20000; 15000 was not measured, and no reason
