@@ -18,7 +18,7 @@ rows and pushed the 1-minute load average to 20–34 during them. That is the ma
 ## Verdict
 
 **Recommend `--expert-cache 15000` for halo.** It recovers most of the decode that 10000 gives up, at a cost of about
-14–16 GiB of MemAvailable against 10000 (and it frees only a few GiB against 20000). Treat the speed gap as large in direction and loose in size: single runs on a
+14–16 GiB of MemAvailable against 10000 (against 20000 it leaves 3.6–13.5 GiB more, depending on the source; that figure is noisy and not claimed, see Footprint). Treat the speed gap as large in direction and loose in size: single runs on a
 loaded host.
 
 - Decode at 128K (the agent-relevant cell): 36.9 t/s at 20000, **34.7 at 15000 (−6 %)**, 28.3 at 10000 (−23 %).
@@ -32,7 +32,7 @@ loaded host.
   `mem_after_load` across the foot, A and B rows), and GTT rises 34.9 → 48.3 GiB. The task brief put halo's MemAvailable at about 35 GiB in normal use at 10000; that figure is not measured here. Taking it
   as given, 15000 would leave roughly 20 GiB. The owner decides whether that is enough for builds plus a second resident
   model with vision; if it is not, 10000 stays and its decode cost stands.
-- 15000 is not a free lunch against 20000: −6 % at 128K, −11 % at 512, +10 % replay, for 3.6 GiB more MemAvailable than
+- 15000 is not a free lunch against 20000: −6 % at 128K, −11 % at 512, +10 % replay, for 3.6–13.5 GiB more MemAvailable (`footprint.py` against `run.sh`'s `mem_after_load`, which disagree) than
   20000 here. The 20000 row's own footprint is noisy (see Footprint), so that last figure is not claimed.
 
 ## Speed
@@ -78,13 +78,13 @@ One `foot` row per size (tool call, prefill 4K, decode 512), sampled by `footpri
 | 10000 | +26.2 | +0.0 | +28.0 | +2.8 | −4.6 | −18.6 |
 
 - GTT peak and loaded agree at 15000 and 10000; at 20000 the sampler's loaded reading (61.1) sits 0.5 GiB below its peak
-  (61.6, the figure #352, #354 and #356 report). The freed-GTT table below uses the loaded column, so against the peak
+  (61.6, the figure #352, #354 and #356 report). The freed-GTT table above uses the loaded column, so against the peak
   it would read +13.3 / +26.7.
 - `VmLck` is 26.8 GiB at every size, as in #354: a smaller cache frees GPU memory, not locked memory.
 - The freed GTT comes back as reclaimable file pages (11.3 GiB at 15000, 28.0 at 10000), so MemAvailable counts it.
   Whether those pages are reclaimed fast enough under real pressure is **unmeasured**.
 - The 20000 row's MemAvailable drop moved between sessions (84.4 here, 91.6 in #354, 73.1 in #352) and its system
-  `Mlocked` delta is +20.2 here against +26–27 elsewhere, so the 15000-versus-20000 headroom (+3.6 GiB) is the weakest
+  `Mlocked` delta is +20.2 here against +26–27 elsewhere, so the 15000-versus-20000 headroom (+3.6 GiB by `footprint.py`; 6.4 / 13.0 / 13.5 GiB by `run.sh`'s `mem_after_load` on the foot / A / B rows) is the weakest
   figure in this table. 10000 − 15000 (14–16 GiB) is the better-supported one.
 
 ## Host load
