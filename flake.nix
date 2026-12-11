@@ -267,6 +267,8 @@
             inherit mlir-aie llvm-aie openflowlm;
             ds4 = pinned.callPackage ./pkgs/ds4 {};
             strata = pinned.callPackage ./pkgs/strata {};
+            # The Qwen4 engine program from the v0.2.29 tree; engine only, no lemond wiring.
+            strata-qwen4 = pinned.callPackage ./pkgs/strata/qwen4.nix {};
             lemonade = pinned.callPackage ./pkgs/lemonade {
               inherit fastflowlm llama-cpp-cpu llama-cpp-vulkan llama-cpp-rocm;
               inherit whisper-cpp-vulkan stable-diffusion-cpp-rocm stable-diffusion-cpp-vulkan;
@@ -397,6 +399,8 @@
           vllm-rocm = pkgs.callPackage ./pkgs/vllm-rocm {};
           # Opt-in through `hardware.amd-npu.strata`; not built by CI.
           strata = pkgs.callPackage ./pkgs/strata {};
+          # The Qwen4 engine program from the v0.2.29 tree; engine only, no lemond wiring.
+          strata-qwen4 = pkgs.callPackage ./pkgs/strata/qwen4.nix {};
           lemond-unit = lemondUnit;
           ds4-server-unit = ds4ServerUnit;
         };
