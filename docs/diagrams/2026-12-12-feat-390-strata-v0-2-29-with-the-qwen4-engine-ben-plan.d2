@@ -2,7 +2,7 @@ direction: down
 title: "#390 after: a second engine program, measured before wiring"
 
 pins: "pkgs/strata/sources.nix\n+ 'strata-qwen4' key (v0.2.29)\nFlash-Next keys unchanged"
-qwen4: "pkgs/strata/qwen4.nix (NEW)\nv0.2.29, q4_lite shape\nSTRATA_HALO_Q4_BUILD=ON\nbin/strata only"
+qwen4: "pkgs/strata/qwen4.nix (NEW)\nv0.2.29, q4_lite shape\nSTRATA_HALO_Q4_BUILD=ON\nbin/strata + bin/tuning/\ngfx1151-hipblaslt-100401.txt"
 wired: "flake.nix\n'.#strata-qwen4' in both\nLinux package sets"
 engine: "bin/strata --geometry\nq4_lite (engine 0.1.77)"
 harness: "run.sh + 'strata-qwen4' preset\nEXTRA_ARGS: trunk, PLE, profile\nenv: HALO_Q4 + HALO_Q4_EXACT"

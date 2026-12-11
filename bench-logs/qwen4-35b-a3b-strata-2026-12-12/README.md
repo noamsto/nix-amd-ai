@@ -58,7 +58,7 @@ llama.cpp with the divergence starting at a median of token 3 — rounding, not 
   flake ships or the build lemond serves; serving Qwen4 through the pinned llama.cpp is a follow-up that needs a pin bump of its
   own.
 - **Upstream's `STRATA_HALO_Q4` claims are for `.strata` pack builds and were not tested here.** Upstream reports +15–16 %
-  decode, +19–21 % MTP and +9–11 % prompt from those paths, measured on **`.strata` pack builds**. A1 is a GGUF build (trunk view
+  decode, +19–21 % MTP and +9–11 % prompt from those paths, measured on **`.strata` pack builds** (`docs/QWEN4_35B.md` §15). A1 is a GGUF build (trunk view
   + PLE table + compat pack); the bench did not run the `.strata` (strata-q4-lite) path at all, so no cell here reproduces or
   contradicts those figures. What the switches did on this arm is inside the A1 row and cannot be separated from it — the
   switch-off engine was not run.
@@ -129,7 +129,8 @@ Named plainly, so a later bench does not read absence as a result:
 - **A1 without MTP** (a no-drafter row), and the A1 drafter's own acceptance as a speed lever (`--spec` / `--spec-min-p` were
   fixed at 2 / 0.5).
 - **The lossy FAST form** — `STRATA_HALO_Q4=1` without `STRATA_HALO_Q4_EXACT=1`. Every A1 row ran the answer-preserving form; the
-  bit-changing form was not run, and upstream does not say whether its pack-build figures used `_EXACT`.
+  bit-changing form was not run; upstream's Control sets the pair for those pack builds, so its figures presumably ran with
+  `_EXACT`; `docs/QWEN4_35B.md` §15 does not state the environment of that run.
 - **The `.strata` (strata-q4-lite) pack path** — this bench is the GGUF path only.
 - **128K depth** on both Qwen4 arms (prefill and decode), and any depth beyond 32K.
 - **Concurrency** (2/4 users), a soak, and tool-call round-trip beyond the probe's single tool-call row (which passed on all three
