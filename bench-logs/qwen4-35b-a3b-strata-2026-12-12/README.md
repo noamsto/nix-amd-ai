@@ -50,8 +50,9 @@ llama.cpp with the divergence starting at a median of token 3 — rounding, not 
   the Strata arm (46.4 of 51.1 on Vulkan). Normalized, Strata takes 128.8 s against 73.7 s, a 1.75× gap.
 - **The footprint difference is not a difference in kind**: 29.7 against 28.9 GiB of GTT at peak, 0.8 GiB apart at peak
   (1.7 GiB after load), on a host where
-  the resident Flash-Next model is 61.6 GiB. GiB figures are `gtt_delta_bytes / 2^30` (delta over an empty GPU, before load) and
-  `mem_available_kb / 2^20`.
+  the resident Flash-Next model runs an expert cache of 10000 (44 GiB of GTT in use at this session's start, read from the
+  host's GTT counter, not a bench row; the 61.6 GiB figure elsewhere is the 20000-cache footprint row). GiB figures are
+  `gtt_delta_bytes / 2^30` (delta over an empty GPU, before load) and `mem_available_kb / 2^20`.
 - **This repo's pinned llama.cpp `b12927` cannot load the Qwen4 file at all**: it answers `unknown pre-tokenizer type: 'qwen4'`
   (the pin has `src/models/qwen4exp.cpp` but no Qwen4 tokenizer). A2 is therefore a **bench-only b13171 build**, not the pin the
   flake ships or the build lemond serves; serving Qwen4 through the pinned llama.cpp is a follow-up that needs a pin bump of its
@@ -128,7 +129,7 @@ Named plainly, so a later bench does not read absence as a result:
 - **A1 without MTP** (a no-drafter row), and the A1 drafter's own acceptance as a speed lever (`--spec` / `--spec-min-p` were
   fixed at 2 / 0.5).
 - **The lossy FAST form** — `STRATA_HALO_Q4=1` without `STRATA_HALO_Q4_EXACT=1`. Every A1 row ran the answer-preserving form; the
-  bit-changing form, which is where upstream's speed claims live, was not run.
+  bit-changing form was not run, and upstream does not say whether its pack-build figures used `_EXACT`.
 - **The `.strata` (strata-q4-lite) pack path** — this bench is the GGUF path only.
 - **128K depth** on both Qwen4 arms (prefill and decode), and any depth beyond 32K.
 - **Concurrency** (2/4 users), a soak, and tool-call round-trip beyond the probe's single tool-call row (which passed on all three

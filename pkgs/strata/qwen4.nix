@@ -94,10 +94,11 @@ in
       install -Dm755 strata $out/bin/strata
       # Without STRATA_HIPBLASLT_TUNING the engine looks the table up itself, at
       # <directory of /proc/self/exe>/tuning/<gcnArchName>-hipblaslt-<hipBLASLt version>.txt (engine/src/prefill/gemm.cu),
-      # which is why the file is installed under bin/tuning with exactly this name: gfx1151 is the card, and 100401 is the
-      # hipBLASLt of the pinned ROCm 7.14.1, the only version the engine accepts. A table-less gfx1151 start falls back to
-      # plain hipBLAS and measures the prompt GEMMs materially slower.
-      install -Dm644 "$src/terminal/tools/hip/gfx1151-hipblaslt-100401.txt" $out/bin/tuning/gfx1151-hipblaslt-100401.txt
+      # which is why the file is installed under bin/tuning with exactly this name: gfx1151 is the card, and the
+      # hipBLASLt version comes from the pinned TheRock (sources.therock.hipblaslt), so bumping the tarball moves this
+      # path with it. The engine also accepts a V2 table whose version is >= 100500, but 100401 is the one this ROCm
+      # ships. A table-less gfx1151 start falls back to plain hipBLAS and measures the prompt GEMMs materially slower.
+      install -Dm644 "$src/terminal/tools/hip/gfx1151-hipblaslt-${sources.therock.hipblaslt}.txt" $out/bin/tuning/gfx1151-hipblaslt-${sources.therock.hipblaslt}.txt
       runHook postInstall
     '';
 

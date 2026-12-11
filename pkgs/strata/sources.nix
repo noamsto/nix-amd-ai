@@ -55,5 +55,9 @@
     version = "7.14.1";
     url = "https://repo.amd.com/rocm/tarball-multi-arch/therock-dist-linux-gfx1151-7.14.1.tar.gz";
     hash = "sha256-xA6PK9ZjCn0RVXx2K5nG+or7BMm9DlHtFnXuHKJK+wA=";
+    # The hipBLASLt version in this tarball. The engine's tuning-table lookup encodes
+    # `<arch>-hipblaslt-<hipBLASLt version>.txt`, so this number moves with `version` above; the gfx1151 table for it
+    # lives in the upstream tree at terminal/tools/hip/.
+    hipblaslt = "100401";
   };
 }
