@@ -10,8 +10,8 @@
 # engine/third_party/strata-ggml (no STRATA_GGML_DIR argument any more), and the prefill-MMQ switches of v0.2.15 are gone.
 #
 # Engine program only: no strata-vision (the CPU image encoder; this build is the q4_lite text path), no strata-server
-# (the Python HTTP server and the tuning table) and no share/strata. The module wiring that starts it on halo is a
-# follow-up step.
+# (the Python HTTP server and its tools) and no share/strata — but the gfx1151 hipBLASLt tuning table does travel, beside
+# the binary, where the engine looks for it on its own. The module wiring that starts it on halo is a follow-up step.
 {
   lib,
   stdenv,
@@ -92,6 +92,12 @@ in
     installPhase = ''
       runHook preInstall
       install -Dm755 strata $out/bin/strata
+      # Without STRATA_HIPBLASLT_TUNING the engine looks the table up itself, at
+      # <directory of /proc/self/exe>/tuning/<gcnArchName>-hipblaslt-<hipBLASLt version>.txt (engine/src/prefill/gemm.cu),
+      # which is why the file is installed under bin/tuning with exactly this name: gfx1151 is the card, and 100401 is the
+      # hipBLASLt of the pinned ROCm 7.14.1, the only version the engine accepts. A table-less gfx1151 start falls back to
+      # plain hipBLAS and measures the prompt GEMMs materially slower.
+      install -Dm644 "$src/terminal/tools/hip/gfx1151-hipblaslt-100401.txt" $out/bin/tuning/gfx1151-hipblaslt-100401.txt
       runHook postInstall
     '';
 

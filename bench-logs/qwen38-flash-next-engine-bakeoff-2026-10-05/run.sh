@@ -15,7 +15,9 @@
 # profile (STRATA_PROFILE) and the in-file blk.40 drafter (STRATA_MTP_RT); Q4TRUNK, Q4PLE, STRATA_PROFILE and
 # STRATA_MTP_RT are all required here. STRATA_HALO_Q4=1 + STRATA_HALO_Q4_EXACT=1 turn on the compiled-in gfx1151 paths
 # and are set in the preset rather than inherited, so a GGUF row is reproducible from the command line alone; NEED_GIB
-# defaults to 70.
+# defaults to 70. STRATA_PACK here is this shape's own iq_pack output (its tokenizer/ plus compat metadata) taken from
+# the trunk view, not the Flash-Next IQ4 pack the paragraph above describes. The lazy-off fit-check floor counts the
+# default trunk only, while this arm also maps the PLE table and the expert tensors, so NEED_GIB is the real gate.
 # Remaining args go to probe.py (e.g. --label vulkan-speed --do prefill4k,decode512). Each call is one probe
 # invocation. VULKAN_BIN / STOCK_BIN / STRIX_BIN / GSQ_BIN are required by the presets that use them. EXTRA_ARGS is
 # appended to a llama preset's server flags (e.g. EXTRA_ARGS="-ctk f16 -ctv f16"; later flags win). LLAMA_CTX and
@@ -219,12 +221,14 @@ strata-qwen4)
     target=$Q4TRUNK
     profile=$STRATA_PROFILE
     profile="'${profile//\'/\'\\\'\'}'" # single-quoted for the same reason as the strata preset
+    q4trunk="'${Q4TRUNK//\'/\'\\\'\'}'" # likewise; these two paths reach probe.py through the same flag string
+    q4ple="'${Q4PLE//\'/\'\\\'\'}'"   # likewise
     # Qwen4-35B-A3B on the q4_lite engine: the trunk view plus the PLE table are dense GGUF inputs, the expert profile
     # points the expert cache at this shape's routing, and the drafter is the in-file blk.40 runtime, which probe.py
     # passes as --mtp from STRATA_MTP_RT. --pack and --native come from probe.py; --spec 2 --spec-min-p 0.5 is this
     # arm's drafter policy. --mmap-experts and an explicit --expert-cache count, as in the strata preset, because the
     # host's memory is shared.
-    flags="--native-dense-gguf $Q4TRUNK --ple-gguf $Q4PLE --expert-profile $profile --prefill auto --spec 2 --spec-min-p 0.5 --kv int8 --mmap-experts --expert-cache $STRATA_EXPERT_CACHE --vram-reserve-mib 700"
+    flags="--native-dense-gguf $q4trunk --ple-gguf $q4ple --expert-profile $profile --prefill auto --spec 2 --spec-min-p 0.5 --kv int8 --mmap-experts --expert-cache $STRATA_EXPERT_CACHE --vram-reserve-mib 700"
     # STRATA_HALO_Q4 turns on the Halo paths compiled in by -DSTRATA_HALO_Q4_BUILD=ON; _EXACT keeps them
     # answer-preserving. Set here rather than inherited, so the row does not depend on the caller's environment.
     strata_env=("STRATA_HIPBLASLT_TUNING=${STRATA_TUNING:-$STRATA_REPO/tools/hip/gfx1151-hipblaslt-100401.txt}"

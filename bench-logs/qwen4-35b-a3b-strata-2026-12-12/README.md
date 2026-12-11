@@ -1,7 +1,8 @@
 # Qwen4-35B-A3B on Strata v0.2.29 against llama.cpp Vulkan on halo (#390)
 
 Every number is from **halo (Ryzen AI MAX+ 395, Radeon 8060S / gfx1151, 40 CU integrated, 123 GiB RAM, 104 GiB GTT limit,
-kernel 7.3.8)**, measured **2026-12-12** in one session with the #249 harness (`run.sh` memory gate, `probe.py`) and the corpus
+kernel 7.3.8)**, measured **2026-12-12** (except the cited A3 column, which is the 2026-11-16 run on kernel 7.3.4) in one
+session with the #249 harness (`run.sh` memory gate, `probe.py`) and the corpus
 of the [2026-10-06 Strata run](../qwen38-flash-next-strata-2026-10-06/README.md) (rev `4166bc4`; every row records the same
 corpus intake, `corpus_sha256` a2a36e7f…). Nothing here transfers to gfx1150. lemond's resident model (Qwen3.8-Flash-Next) was
 unloaded for the session and restored after it; each row went through `run.sh`'s fit check, load gate and signal file.
@@ -13,12 +14,12 @@ also carries `mmproj-F16.gguf`; no vision row was run.
 
 ## Verdict
 
-**Strata's `q4_lite` GGUF path is about 2× slower on prefill and 1.2–1.6× slower on decode than llama.cpp b13171 Vulkan on
-this card, with the replay at 128.8 s against 73.7 s, and memory in the same band. Qwen4 on Strata v0.2.29 is therefore not the
+**Strata's `q4_lite` GGUF path is about 2× slower on prefill and 1.6× slower on decode at 32K depth than llama.cpp b13171
+Vulkan on this card, with the replay at 128.8 s against 73.7 s, and memory in the same band. Qwen4 on Strata v0.2.29 is therefore not the
 faster engine on gfx1151 today, and the decision that follows is that the package ships as the opt-in engine program while the
 serving path stays llama.cpp until the `.strata` pack path is measured.** Prefill 522.2 against 1131.1 t/s at 4K and 478.4
-against 1065.4 at 32K (2.2× on these rows), decode 47.9 against 59.3 t/s at 512 depth and 45.8 against 74.2 at 32K (1.2× and
-1.6×). GTT after load is 29.5 GiB against 27.8 GiB and MemAvailable 83.8 against 89.7 GiB, so nothing is bought by the slower
+against 1065.4 at 32K (2.2× on these rows), decode 47.9 against 59.3 t/s at 512 depth — inside the 512-depth cell's own run
+spread — and 45.8 against 74.2 at 32K (1.6×). GTT after load is 29.5 GiB against 27.9 GiB and MemAvailable 83.8 against 89.7 GiB, so nothing is bought by the slower
 engine. Greedy correctness passes the harness's own thresholds (sanity 10/10, no degenerate output) and is 8/20 exact against
 llama.cpp with the divergence starting at a median of token 3 — rounding, not a failure.
 
@@ -33,7 +34,7 @@ llama.cpp with the divergence starting at a median of token 3 — rounding, not 
 | MTP/draft acceptance at 512 / 32K | 0.73 / 0.68 | 0.43 / 0.75 | 0.539 / 0.599 |
 | Agent replay, normalized (s, lower is better) | 128.8 | 73.7 | 115.2 |
 | Replay, wall / time to first token summed (s) | 101.6 / 96.7 | 51.1 / 46.4 | 78.2 / 70.9 |
-| GTT after load / peak (GiB) | 29.5 / 29.7 | 27.8 / 28.9 | 61.1 / 61.6 (its footprint row) |
+| GTT after load / peak (GiB) | 29.5 / 29.7 | 27.9 / 28.9 | 61.1 / 61.6 (its footprint row) |
 | MemAvailable after load (GiB) | 83.8 | 89.7 | 20.7 (its footprint row, lowest) |
 | Load time (s) | 28.1 | 12.0 | 82.1 |
 | Greedy correctness vs A2 (20 prompts) | 8/20 exact, sanity 10/10 → **pass** | reference, sanity 9/10 | not measured |
@@ -44,26 +45,29 @@ llama.cpp with the divergence starting at a median of token 3 — rounding, not 
 - The A1/A2 numbers are means of the probe's own iterations inside the row: 3 prefill runs at 4K (522.2 ± 17.4 Strata,
   1131.1 ± 119.4 Vulkan), 3 decode runs at 512 and 32K. Replay, load time and the footprint cells are one run each.
   **Decode 512 is the noisiest cell**: Strata's 512 decode runs were 45.2 / 42.1 / 56.3 t/s (± 7.5) and Vulkan's 47.1 / 83.3 /
-  47.5 (± 20.8), so the 1.2× at 512 depth is not claimed; the 32K cells are steadier (41.0–51.3 and 66.3–82.7).
+  47.5 (± 20.8), so the 512-depth ratio is not claimed; the 32K cells are steadier (41.0–51.3 and 66.3–78.6).
 - **The replay is the number an agent feels**, and it is prefill-dominated: 96.7 of the 101.6 s wall is time to first token on
   the Strata arm (46.4 of 51.1 on Vulkan). Normalized, Strata takes 128.8 s against 73.7 s, a 1.75× gap.
-- **The footprint difference is not a difference in kind**: 29.7 against 28.9 GiB of GTT at peak, 1.8 GiB apart, on a host where
+- **The footprint difference is not a difference in kind**: 29.7 against 28.9 GiB of GTT at peak, 0.8 GiB apart at peak
+  (1.7 GiB after load), on a host where
   the resident Flash-Next model is 61.6 GiB. GiB figures are `gtt_delta_bytes / 2^30` (delta over an empty GPU, before load) and
   `mem_available_kb / 2^20`.
 - **This repo's pinned llama.cpp `b12927` cannot load the Qwen4 file at all**: it answers `unknown pre-tokenizer type: 'qwen4'`
   (the pin has `src/models/qwen4exp.cpp` but no Qwen4 tokenizer). A2 is therefore a **bench-only b13171 build**, not the pin the
   flake ships or the build lemond serves; serving Qwen4 through the pinned llama.cpp is a follow-up that needs a pin bump of its
   own.
-- **Upstream's own `STRATA_HALO_Q4` claims do not reproduce here, and this bench does not test them.** Upstream reports +15–16 %
+- **Upstream's `STRATA_HALO_Q4` claims are for `.strata` pack builds and were not tested here.** Upstream reports +15–16 %
   decode, +19–21 % MTP and +9–11 % prompt from those paths, measured on **`.strata` pack builds**. A1 is a GGUF build (trunk view
   + PLE table + compat pack); the bench did not run the `.strata` (strata-q4-lite) path at all, so no cell here reproduces or
   contradicts those figures. What the switches did on this arm is inside the A1 row and cannot be separated from it — the
   switch-off engine was not run.
 - **One shape probe**: `--prefill 16384` instead of `--prefill auto` changes nothing material — prefill 4K 532.8, decode 512 45.6
   (against 522.2 / 47.9), at a higher peak GTT (31.4 GiB against 29.7).
-- **Two discarded A2 attempts.** The A2 speed row appears three times in this session's `rows.jsonl`: the first two wrote
-  `error: "server not ready"` rows and are discarded; the reported row is the third, complete one. Why the server did not finish
-  loading inside the harness's wait was **not investigated** (A2's correctness row loaded on its first attempt). No other row was
+- **Two discarded A2 attempts, and they are not load timeouts.** The A2 speed row appears three times in this session's
+  `rows.jsonl`: the first two wrote `error: "server not ready"` rows and are discarded; the reported row is the third, complete
+  one. Their own `server_tail` says why: both were launched with the repo's pinned llama.cpp **b12927**, which refuses the file —
+  `unknown pre-tokenizer type: 'qwen4'`, then `failed to load model` — so the server exited at once instead of timing out. The
+  re-run on the bench-only b13171 build loaded (A2's correctness row loaded on its first attempt as well). No other row was
   retried.
 
 ## Arms
@@ -89,14 +93,15 @@ resident set where it is meaningful.
 
 | (halo, 131072 context, after load / peak) | A1 Strata | A2 llama.cpp Vulkan |
 | --- | ---: | ---: |
-| GTT (GiB) | 29.5 / 29.7 | 27.8 / 28.9 |
+| GTT (GiB) | 29.5 / 29.7 | 27.9 / 28.9 |
 | MemAvailable (GiB) | 83.8 | 89.7 |
 | Load time (s) | 28.1 | 12.0 |
 
 The Strata arm's `strata` engine process peaks at 25.3 GiB of its own `VmHWM` (the rest of its process group — the Python
 `strata-server` — sums to 0.2 GiB) against `llama-server`'s 7.1 GiB: A1's expert cache and its mlocked expert mappings count
 against the engine's resident set, while A2's weights stay file-backed in the page cache. The two engines therefore put the same
-order of magnitude into GTT by different routes, and only 1.8 GiB of GTT separates them, which on halo is not a decision input.
+order of magnitude into GTT by different routes; the two are 0.8 GiB apart at peak (1.7 GiB after load), which on halo is not a
+decision input.
 
 ## Correctness
 
@@ -139,7 +144,9 @@ The harness preset is `strata-qwen4` in
 [`bench-logs/qwen38-flash-next-engine-bakeoff-2026-10-05/run.sh`](../qwen38-flash-next-engine-bakeoff-2026-10-05/run.sh) (A1); A2
 uses that file's `vulkan-q4kxl` preset with a bench-only server build. `$WORK` is outside the repo (this session:
 `/home/noams/strata-qwen4`), and `$WORK/arm.env` carries the variables below — a session sources it and does not invent paths.
-Rows: one JSONL, `$WORK/rows/rows.jsonl`.
+Rows: one JSONL, `$WORK/rows/rows.jsonl`. That row file is the session's work-dir artifact and is **not committed**, per this
+repo's bench convention (a README with the decisive numbers plus the scripts, never raw per-request logs) — the numbers above
+are what it carries.
 
 `$WORK` layout:
 
@@ -161,11 +168,11 @@ nix build .#strata-qwen4.python -o $WORK/result-qwen4-py
 SRC=$WORK/result-qwen4-src; T=$SRC/terminal/tools; PY=$WORK/result-qwen4-py/bin/python3
 SHARD1=$HF/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf   # $HF = the unsloth snapshot above
 SHARD2=$HF/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf
-$PY $T/qwen4_intake.py --gguf "$SHARD1" --gguf "$SHARD2"          # must report "runs now" before any GPU time
-$PY $T/qwen4_split_gguf.py --gguf "$SHARD1" --gguf "$SHARD2" --out $WORK/trunk.gguf   # 41 blocks -> 40
+$PY $T/qwen4_intake.py "$SHARD1" "$SHARD2" --out $WORK/qwen4_intake.json   # must report "runs now" before any GPU time
+$PY $T/qwen4_split_gguf.py --gguf "$SHARD1" --out $WORK/trunk.gguf   # one shard in, 41 blocks -> 40
 $PY $T/iq_pack.py --gguf "$WORK/trunk.gguf" --out $WORK/pack --compat-bf16
 $PY $T/make_profile.py --no-base --n-layer 40 --n-expert 256 --out $WORK/expert-profile.bin
-$PY $T/qwen4_mtp_rt.py --experts native --trunk $WORK/trunk.gguf --out $WORK/mtp-rt
+$PY $T/qwen4_mtp_rt.py --gguf "$SHARD1" --experts native --out $WORK/mtp-rt   # shard 1 carries blk.40; the trunk view does not
 cp $SRC/terminal/data/draft_vocab.bin $WORK/mtp-rt/
 ```
 
