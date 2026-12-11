@@ -1,0 +1,24 @@
+direction: down
+title: "#390 today: one Strata engine, Flash-Next only"
+
+pins: "pkgs/strata/sources.nix\nengine rev, ggml rev\nmodel quants, TheRock 7.14.1"
+pkg: "pkgs/strata/default.nix\nStrata v0.2.15 (c775728)\n'strata' at flash_next"
+engine: "bin/strata"
+module: "modules/amd-npu.nix\n'strata.*' options\n'strataSettings' -> lemond recipe"
+shim: "pkgs/strata/lemond-shim.py"
+resident: "Qwen3.8-Flash-Next-Strata\nhalo's resident model\nexpert-cache 10000\n44 GiB GTT in use"
+harness: "bench-logs/.../run.sh\npresets: strata, strata-fast\nvulkan-q4kxl (Flash-Next files)"
+vulkan: "llama.cpp b12927 Vulkan\npinned in flake.nix\ncannot load Qwen4: no 'qwen4' pre-tokenizer"
+gap: "GAP: no Qwen4 shape is packaged,\nand no bench arm can measure\nQwen4 on Strata at all" {shape: text}
+
+pins -> pkg: pins
+pkg -> engine: builds
+module -> shim: renders
+engine -> shim: exe = bin/strata
+shim -> resident: lemond
+harness -> vulkan: A2 as it was
+engine -> gap
+vulkan -> gap
+
+resident.style.stroke: "#2a7"
+vulkan.style.stroke: "#c33"
