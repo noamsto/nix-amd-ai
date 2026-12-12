@@ -5,8 +5,12 @@
 # and STRATA_HALO_Q4_EXACT=1 narrows them to the parts whose greedy output is identical to the switch-off engine.
 #
 # engine/src/q4lite is its own CMake project (`cmake -S engine/src/q4lite`), so this recipe is not ./qwen4.nix's: it
-# builds that directory as the top level, selects HIP through Q4LITE_HIP / Q4LITE_HIP_ARCH instead of the engine's
-# STRATA_ENABLE_HIP / CMAKE_HIP_ARCHITECTURES pair, and its one target is strata-q4-lite.
+# builds that directory as the top level and selects HIP and the card through its own Q4LITE_HIP / Q4LITE_HIP_ARCH, not
+# through the engine's CMAKE_HIP_ARCHITECTURES. -DSTRATA_ENABLE_HIP=ON is still required, though:
+# engine/cmake/strata_geometry.cmake gates STRATA_Q4_OPT and STRATA_HALO_Q4_BUILD on it, so without it the q4_lite
+# geometry and the Strix Halo paths are compiled out. The project also declares the static libraries q4lite_core and
+# q4lite_gpu and three test executables under enable_testing(), and there is no switch to skip the tests, so ninjaFlags
+# names the engine target instead of building everything.
 #
 # Engine program only: no tuning table and no Python server. The server is terminal/serve/server.py from the same tree,
 # which starts this binary with `--serve` and keeps the tokenizer, the chat template, the tool-call parsing and the HTTP

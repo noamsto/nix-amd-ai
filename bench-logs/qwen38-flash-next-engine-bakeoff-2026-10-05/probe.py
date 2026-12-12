@@ -655,7 +655,7 @@ STRATA_READY_S = 1800  # loading the pack (and the vision encoder) takes minutes
 def strata_config(a, tmp):
     vision = bool(a.vision_bin and a.mmproj)
     ple, mtp_file = getattr(a, "ple", None), getattr(a, "mtp_file", None)
-    if ple or mtp_file:  # the .strata build reads the model, PLE table and drafter as files, not out of a pack
+    if getattr(a, "model_form", "gguf") == "pack":  # a .strata file: the engine reads model, PLE table and drafter as files
         args = ["--model", a.target] + (["--ple-gguf", ple] if ple else []) \
             + (["--mtp", mtp_file] if mtp_file else []) + ["--max-context", str(a.ctx)]
     else:
@@ -783,12 +783,15 @@ def strata_server(a, log):
             try:
                 stop_group(proc)
                 engine_log = getattr(a, "engine_log", None)
-                if engine_log:  # the copy must never fail the row
-                    with contextlib.suppress(OSError, shutil.Error):
+                if engine_log:  # the copy must never fail the row, but a lost log is not silent
+                    try:
                         shutil.copyfile(os.path.join(tmp, "engine.log"), engine_log)
+                    except (OSError, shutil.Error) as exc:
+                        print(f"warning: engine log not copied to {engine_log}: {exc}", file=sys.stderr, flush=True)
                 if a.evict_after:
                     a.cached_kb_before_evict = meminfo_kb("Cached")
-                    evict_files([os.path.realpath(p) for p in gguf_shards(a.target)])
+                    evict_files([os.path.realpath(p) for p in gguf_shards(a.target)]
+                                + [os.path.realpath(p) for p in (getattr(a, "ple", None), getattr(a, "mtp_file", None)) if p])
                     a.cached_kb_after_evict = meminfo_kb("Cached")
             finally:
                 DEFER = None
@@ -944,7 +947,11 @@ def run_row(a, log):
 
 def strata_build(a):
     if os.path.basename(a.engine_bin).startswith("strata-q4-lite"):  # a hand-built binary has no repo version
-        return subprocess.run([a.engine_bin, "--version"], capture_output=True, text=True).stdout.strip()
+        try:
+            r = subprocess.run([a.engine_bin, "--version"], capture_output=True, text=True, timeout=30)
+        except (subprocess.SubprocessError, OSError):
+            return os.path.realpath(a.engine_bin)
+        return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else os.path.realpath(a.engine_bin)
     r = subprocess.run(["git", "-C", a.repo, "rev-parse", "HEAD"], capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else os.path.realpath(a.engine_bin)  # a store path names the version
 
@@ -995,7 +1002,9 @@ def build_replay(port, root, rev):
 
 
 def build_cache(a, port):
-    depth = getattr(a, "corpus_depth", None) or max(SLICE_TOKENS)
+    depth = getattr(a, "corpus_depth", None) or 130000
+    if depth < max(CONC_OFFSETS) + 512:
+        raise grid.RowError(f"--corpus-depth {depth} is below the concurrency slices (need {max(CONC_OFFSETS) + 512})")
     ids, files, sha = grid.build_corpus(port, a.corpus_root, depth, a.corpus_rev)
     # A corpus shorter than a slice has no such slice; the depth groups that need it then fail by name.
     slices = {str(n): detok(port, ids[:n]) for n in SLICE_TOKENS if n <= len(ids)}
@@ -1220,7 +1229,8 @@ def main():
     p.add_argument("--max-load-wait", type=int, default=1800)
 
     p = sub.add_parser("corpus")
-    p.add_argument("--corpus-depth", type=int, default=max(SLICE_TOKENS), help="corpus tokens to build")
+    p.add_argument("--corpus-depth", type=int, default=130000,
+                   help="corpus tokens to build (default 130000; 200000 builds the 200K slice)")
     p.add_argument("--server", required=True)
     p.add_argument("--target", required=True)
     p.add_argument("--cache", required=True)
@@ -1260,6 +1270,8 @@ def main():
             p.add_argument("--mtp-rt", help="MTP runtime directory; adds --mtp DIR to the engine arguments")
             p.add_argument("--ple", help="the .strata build's PLE table file")
             p.add_argument("--mtp-file", help="the .strata build's drafter file")
+            p.add_argument("--model-form", choices=("gguf", "pack"), default="gguf",
+                           help="the engine's input form: gguf (pack + trunk view + --native) or pack (a .strata file, --model)")
             p.add_argument("--engine-log", help="copy the engine's stderr log to this path")
             p.add_argument("--lib-dir", action="append", default=[], metavar="DIR",
                            help="LD_LIBRARY_PATH entry for the engine, repeatable")
@@ -1316,6 +1328,8 @@ def main():
     if a.cmd == "strata":
         if bool(a.vision_bin) != bool(a.mmproj):
             ap.error("--vision-bin and --mmproj go together")
+        if a.model_form == "pack" and not a.ple:
+            ap.error("--model-form pack needs --ple (the .strata build reads a PLE table file)")
         if "vision" in a.do.split(",") and not a.vision_bin:
             ap.error("the vision group needs --vision-bin and --mmproj")
         if "concurrency" in a.do.split(","):

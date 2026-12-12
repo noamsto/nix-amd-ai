@@ -18,11 +18,14 @@
 # defaults to 70. STRATA_PACK here is this shape's own iq_pack output (its tokenizer/ plus compat metadata) taken from
 # the trunk view, not the Flash-Next IQ4 pack the paragraph above describes. The lazy-off fit-check floor counts the
 # default trunk only, while this arm also maps the PLE table and the expert tensors, so NEED_GIB is the real gate.
-# strata-q4lite is the same server for a `.strata` pack build, which takes files rather than a pack: STRATA_Q4LITE_BIN
-# (the engine binary), STRATA_MODEL (the .strata file: Compact/Balanced/Ultra), STRATA_PLE (the PLE table) and STRATA_MTP
-# (the drafter) are required,
-# plus STRATA_PACK for the tokenizer and STRATA_REPO/STRATA_PY for the server; NEED_GIB defaults to 64. Optional
-# STRATA_ENGINE_LOG copies the engine's stderr log to that path.
+# strata-q4lite is the same server for a `.strata` pack build of Qwen4-35B-A3B (Compact/Balanced/Ultra), which the engine
+# reads as files rather than as a pack: STRATA_Q4LITE_BIN (the engine binary), STRATA_MODEL (the .strata file),
+# STRATA_PLE (the PLE table) and STRATA_MTP (the drafter) are required, plus STRATA_PACK for the tokenizer and
+# STRATA_REPO/STRATA_PY for the server. The preset passes probe.py's --model-form pack itself (--model/--ple-gguf/--mtp,
+# no --pack, no --native), because a preset, not an inherited variable, decides which input form a row runs; its flags are
+# --kv int8 --spec 2 --vram-reserve 1000 --chunk 2048 and it sets STRATA_HALO_Q4=1 STRATA_HALO_Q4_EXACT=1 as the qwen4
+# preset does. NEED_GIB defaults to 64. Optional STRATA_ENGINE_LOG copies the engine's stderr log to that path (a relative
+# value resolves against the caller's cwd).
 # Remaining args go to probe.py (e.g. --label vulkan-speed --do prefill4k,decode512). Each call is one probe
 # invocation. VULKAN_BIN / STOCK_BIN / STRIX_BIN / GSQ_BIN are required by the presets that use them. EXTRA_ARGS is
 # appended to a llama preset's server flags (e.g. EXTRA_ARGS="-ctk f16 -ctv f16"; later flags win). LLAMA_CTX and
@@ -148,6 +151,7 @@ if [ "${1:-}" = exec ]; then
 else
     case $CACHE in /*) ;; *) CACHE=$PWD/$CACHE ;; esac
 fi
+case ${STRATA_ENGINE_LOG:-} in '' | /*) ;; *) STRATA_ENGINE_LOG=$PWD/$STRATA_ENGINE_LOG ;; esac
 cd "$ROOT" || exit 7
 
 # Run probe.py in the background so a signal reaches run.sh's trap instead of waiting out the child; sets prc.
@@ -166,7 +170,7 @@ probe() {
 preset=$1
 shift
 mode=llama
-target='' draft='' flags='' bin=''
+target='' draft='' flags='' bin='' strata_extra=()
 case $preset in
 corpus)
     need VULKAN_BIN
@@ -248,6 +252,10 @@ strata-q4lite)
     STRATA_ENGINE=$STRATA_Q4LITE_BIN
     # The .strata build takes the model, the PLE table and the drafter as files (--model/--ple-gguf/--mtp from probe.py),
     # so there is no pack and no --native here; STRATA_PACK only supplies the tokenizer and metadata.
+    # The form switch is explicit because the `.strata` engine takes files rather than a pack, and a preset (not an
+    # inherited variable) decides which form a row runs.
+    strata_extra=(--model-form pack --ple "$STRATA_PLE" --mtp-file "$STRATA_MTP")
+    [ -z "${STRATA_ENGINE_LOG:-}" ] || strata_extra+=(--engine-log "$STRATA_ENGINE_LOG")
     flags="--kv int8 --spec 2 --vram-reserve 1000 --chunk 2048${EXTRA_ARGS:+ $EXTRA_ARGS}"
     # The Halo Q4 switches, set here rather than inherited, as in the strata-qwen4 preset.
     strata_env=(STRATA_HALO_Q4=1 STRATA_HALO_Q4_EXACT=1)
@@ -291,9 +299,7 @@ strata)
     args=(strata --repo "$STRATA_REPO" --python "$STRATA_PY" --engine-bin "$STRATA_ENGINE" --pack "$STRATA_PACK"
         --target "$target" --extra "$flags" --ctx "$STRATA_CTX")
     [ -z "${STRATA_MTP_RT:-}" ] || args+=(--mtp-rt "$STRATA_MTP_RT")
-    [ -z "${STRATA_PLE:-}" ] || args+=(--ple "$STRATA_PLE")
-    [ -z "${STRATA_MTP:-}" ] || args+=(--mtp-file "$STRATA_MTP")
-    [ -z "${STRATA_ENGINE_LOG:-}" ] || args+=(--engine-log "$STRATA_ENGINE_LOG")
+    [ ${#strata_extra[@]} -eq 0 ] || args+=("${strata_extra[@]}") # the preset's own form and file arguments
     if [ -n "${STRATA_MMPROJ:-}" ]; then
         need STRATA_VISION_BIN
         args+=(--mmproj "$STRATA_MMPROJ" --vision-bin "$STRATA_VISION_BIN")
