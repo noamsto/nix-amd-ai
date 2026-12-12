@@ -4,7 +4,7 @@
 # Usage (repo root): OUT=rows.jsonl CACHE=cache.json CORPUS_REV=<sha> \
 #     bench-logs/qwen38-flash-next-engine-bakeoff-2026-10-05/run.sh <preset> [probe.py args...]
 # Presets: corpus vulkan stock-hip strix-hip strix-hip-hlb gsq-hip gsq-hip-hlb gufo vulkan-q4kxl strata strata-fast
-# strata-qwen4 exec
+# strata-qwen4 strata-q4lite exec
 # The strata presets (Strata's own server and engine, #257) need STRATA_REPO (checkout), STRATA_PY (python with the
 # server's deps), STRATA_ENGINE (the `strata` binary), STRATA_PACK (iq_pack output) and STRATA_EXPERT_CACHE (an explicit
 # --expert-cache blob count: `auto` sizes from MemAvailable on a unified-memory APU and can exceed the GTT limit).
@@ -18,6 +18,11 @@
 # defaults to 70. STRATA_PACK here is this shape's own iq_pack output (its tokenizer/ plus compat metadata) taken from
 # the trunk view, not the Flash-Next IQ4 pack the paragraph above describes. The lazy-off fit-check floor counts the
 # default trunk only, while this arm also maps the PLE table and the expert tensors, so NEED_GIB is the real gate.
+# strata-q4lite is the same server for a `.strata` pack build, which takes files rather than a pack: STRATA_Q4LITE_BIN
+# (the engine binary), STRATA_MODEL (the .strata file: Compact/Balanced/Ultra), STRATA_PLE (the PLE table) and STRATA_MTP
+# (the drafter) are required,
+# plus STRATA_PACK for the tokenizer and STRATA_REPO/STRATA_PY for the server; NEED_GIB defaults to 64. Optional
+# STRATA_ENGINE_LOG copies the engine's stderr log to that path.
 # Remaining args go to probe.py (e.g. --label vulkan-speed --do prefill4k,decode512). Each call is one probe
 # invocation. VULKAN_BIN / STOCK_BIN / STRIX_BIN / GSQ_BIN are required by the presets that use them. EXTRA_ARGS is
 # appended to a llama preset's server flags (e.g. EXTRA_ARGS="-ctk f16 -ctv f16"; later flags win). LLAMA_CTX and
@@ -235,6 +240,18 @@ strata-qwen4)
         STRATA_HALO_Q4=1 STRATA_HALO_Q4_EXACT=1)
     flags="$flags${EXTRA_ARGS:+ $EXTRA_ARGS}"
     ;;
+strata-q4lite)
+    need STRATA_Q4LITE_BIN STRATA_MODEL STRATA_PLE STRATA_MTP STRATA_PACK STRATA_REPO STRATA_PY
+    mode=strata
+    NEED_GIB=${NEED_GIB:-64}
+    target=$STRATA_MODEL
+    STRATA_ENGINE=$STRATA_Q4LITE_BIN
+    # The .strata build takes the model, the PLE table and the drafter as files (--model/--ple-gguf/--mtp from probe.py),
+    # so there is no pack and no --native here; STRATA_PACK only supplies the tokenizer and metadata.
+    flags="--kv int8 --spec 2 --vram-reserve 1000 --chunk 2048${EXTRA_ARGS:+ $EXTRA_ARGS}"
+    # The Halo Q4 switches, set here rather than inherited, as in the strata-qwen4 preset.
+    strata_env=(STRATA_HALO_Q4=1 STRATA_HALO_Q4_EXACT=1)
+    ;;
 gufo)
     mode=gufo
     NEED_GIB=${NEED_GIB:-92}
@@ -274,6 +291,9 @@ strata)
     args=(strata --repo "$STRATA_REPO" --python "$STRATA_PY" --engine-bin "$STRATA_ENGINE" --pack "$STRATA_PACK"
         --target "$target" --extra "$flags" --ctx "$STRATA_CTX")
     [ -z "${STRATA_MTP_RT:-}" ] || args+=(--mtp-rt "$STRATA_MTP_RT")
+    [ -z "${STRATA_PLE:-}" ] || args+=(--ple "$STRATA_PLE")
+    [ -z "${STRATA_MTP:-}" ] || args+=(--mtp-file "$STRATA_MTP")
+    [ -z "${STRATA_ENGINE_LOG:-}" ] || args+=(--engine-log "$STRATA_ENGINE_LOG")
     if [ -n "${STRATA_MMPROJ:-}" ]; then
         need STRATA_VISION_BIN
         args+=(--mmproj "$STRATA_MMPROJ" --vision-bin "$STRATA_VISION_BIN")
