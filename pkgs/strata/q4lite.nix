@@ -87,7 +87,6 @@ in
       export LD_LIBRARY_PATH=${therock}/lib:${therock}/lib/rocm_sysdeps/lib:${therock}/lib/llvm/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
     '';
 
-    # The project also builds its vision-prompt test executable; only the engine is packaged.
     ninjaFlags = ["strata-q4-lite"];
 
     installPhase = ''

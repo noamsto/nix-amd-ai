@@ -1006,7 +1006,7 @@ def build_cache(a, port):
     if depth < max(CONC_OFFSETS) + 512:
         raise grid.RowError(f"--corpus-depth {depth} is below the concurrency slices (need {max(CONC_OFFSETS) + 512})")
     ids, files, sha = grid.build_corpus(port, a.corpus_root, depth, a.corpus_rev)
-    # A corpus shorter than a slice has no such slice; the depth groups that need it then fail by name.
+    # A corpus shorter than a slice has no such slice; a group that needs it fails the row.
     slices = {str(n): detok(port, ids[:n]) for n in SLICE_TOKENS if n <= len(ids)}
     conc = [detok(port, ids[o:o + 512]) for o in CONC_OFFSETS]
     replay, replay_tokens = build_replay(port, a.corpus_root, a.corpus_rev)

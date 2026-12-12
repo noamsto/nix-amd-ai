@@ -22,9 +22,8 @@
 # reads as files rather than as a pack: STRATA_Q4LITE_BIN (the engine binary), STRATA_MODEL (the .strata file),
 # STRATA_PLE (the PLE table) and STRATA_MTP (the drafter) are required, plus STRATA_PACK for the tokenizer and
 # STRATA_REPO/STRATA_PY for the server. The preset passes probe.py's --model-form pack itself (--model/--ple-gguf/--mtp,
-# no --pack, no --native), because a preset, not an inherited variable, decides which input form a row runs; its flags are
-# --kv int8 --spec 2 --vram-reserve 1000 --chunk 2048 and it sets STRATA_HALO_Q4=1 STRATA_HALO_Q4_EXACT=1 as the qwen4
-# preset does. NEED_GIB defaults to 64. Optional STRATA_ENGINE_LOG copies the engine's stderr log to that path (a relative
+# no --pack, no --native); its flags are --kv int8 --spec 2 --vram-reserve 1000 --chunk 2048 and it sets
+# STRATA_HALO_Q4=1 STRATA_HALO_Q4_EXACT=1 as the qwen4 preset does. NEED_GIB defaults to 64. Optional STRATA_ENGINE_LOG copies the engine's stderr log to that path (a relative
 # value resolves against the caller's cwd).
 # Remaining args go to probe.py (e.g. --label vulkan-speed --do prefill4k,decode512). Each call is one probe
 # invocation. VULKAN_BIN / STOCK_BIN / STRIX_BIN / GSQ_BIN are required by the presets that use them. EXTRA_ARGS is
@@ -250,10 +249,7 @@ strata-q4lite)
     NEED_GIB=${NEED_GIB:-64}
     target=$STRATA_MODEL
     STRATA_ENGINE=$STRATA_Q4LITE_BIN
-    # The .strata build takes the model, the PLE table and the drafter as files (--model/--ple-gguf/--mtp from probe.py),
-    # so there is no pack and no --native here; STRATA_PACK only supplies the tokenizer and metadata.
-    # The form switch is explicit because the `.strata` engine takes files rather than a pack, and a preset (not an
-    # inherited variable) decides which form a row runs.
+    # The .strata engine reads model, PLE table and drafter as files; STRATA_PACK supplies only the tokenizer.
     strata_extra=(--model-form pack --ple "$STRATA_PLE" --mtp-file "$STRATA_MTP")
     [ -z "${STRATA_ENGINE_LOG:-}" ] || strata_extra+=(--engine-log "$STRATA_ENGINE_LOG")
     flags="--kv int8 --spec 2 --vram-reserve 1000 --chunk 2048${EXTRA_ARGS:+ $EXTRA_ARGS}"
