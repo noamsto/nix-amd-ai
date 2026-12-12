@@ -28,8 +28,9 @@ paths on two different-quality packs, which is what the serving decision needs, 
 
 ## Verdict
 
-**llama.cpp b13171 Vulkan is the fastest engine for Qwen4-35B-A3B on gfx1151, and Strata should not become its serving path
-on this card.** Strata's `.strata` pack path (A4, the path upstream's Strix Halo gains were measured on) is the faster of the
+**llama.cpp b13171 Vulkan is the fastest of the engines measured for Qwen4-35B-A3B on gfx1151 — Halogen and Gufo are
+desk-checked only and publish higher figures (see the end of this page) — and Strata should not become its serving path on this
+card.** Strata's `.strata` pack path (A4, the path upstream's Strix Halo gains were measured on) is the faster of the
 two Strata arms and closes about 40 % / 44 % of the absolute prefill gap to llama.cpp at 4K / 32K (the ratio gap closes
 58 %) — 761.6 / 738.2 t/s against the GGUF arm's 522.2 / 478.4, +46 % / +54 % — and it takes decode from 45.8 to 54.4 t/s at
 32K depth (+19 %). It still trails llama.cpp Vulkan by
@@ -39,8 +40,9 @@ comparable (30.8 GiB of GTT after load against 27.9) and MemAvailable is lower (
 passes on all three measured Qwen4 arms (A4 sanity 10/10, 9/20 exact against llama.cpp with the median divergence at token 12),
 so the gap is speed, not answers. The package therefore stays the opt-in engine program, now with both engine programs
 (`strata` for the GGUF build, `strata-q4-lite` for the `.strata` packs); llama.cpp stays the Qwen4 serving path. Upstream's
-`docs/QWEN4_35B.md` §15 figures (+9–11 % prompt, +15–16 % decode, +19–21 % MTP) are gains of its EXACT switch against the
-0.1.75.1 engine **within `.strata` builds**; nothing here re-measures that comparison (A1 ran the switch too, and the A1 → A4
+`docs/QWEN4_35B.md` §15 reports +9–11 % prompt, +15–16 % decode and +19–21 % MTP for `.strata` builds against its 0.1.75.1
+engine; the section does not state that run's `STRATA_HALO_Q4`/`_EXACT` environment, so the switch's own share is not
+established here, and nothing here re-measures the comparison (A1 ran the switch too, and the A1 → A4
 step also changes the container, the quantization and the program), and no row here contradicts §15.
 
 | (halo, MTP on, one run each) | **A1** Strata q4_lite GGUF, 131072 ctx | **A2** llama.cpp b13171 Vulkan, 131072 ctx | **A3** Flash-Next on Strata v0.2.15, 131072 ctx (cited) | **A4** Strata `.strata` Ultra, 131072 ctx |
@@ -86,7 +88,7 @@ step also changes the container, the quantization and the program), and no row h
   decode rows (738.2 ± 0.7), 3 decode runs each at 512 (52.3 ± 1.4) and 32K (54.4 ± 1.4). Load time, replay and footprint are
   one run each. The cells are steadier than A1's were, because the engine's own tiers and expert placement are fixed by the
   pack rather than by an expert-cache count.
-- **A4 at 8192 context (`q4lite-smoke`)** is the same engine with a quarter of the KV: load 10.0 s, prefill 4K 763.1, decode
+- **A4 at 8192 context (`q4lite-smoke`)** is the same engine at one sixteenth of the KV: load 10.0 s, prefill 4K 763.1, decode
   512 50.4 t/s, GTT 29.3 GiB after load — i.e. the 131072-context row costs about 1.6 GiB of KV over the small-context start.
 - **The footprint difference is not a difference in kind**: 29.7 against 28.9 GiB of GTT at peak, 0.8 GiB apart at peak
   (1.7 GiB after load), on a host where
@@ -134,10 +136,11 @@ on the same corpus revision (`4166bc4`) at 200,000 tokens so the 128K and 200K s
   window's decode cost as "not resolved at one run each".
 - **Where the larger context pays**: at 128K and 200K depth decode still runs 62.9 and 62.6 t/s (prefill 828.0 / 730.5), so a
   262144 entry serves a 200K-token request rather than refusing it. On a 104 GiB GTT card the peak (34.2 GiB) is affordable.
-- **Recommendation for the Qwen4 entry on halo**: **262144**, the same window the deployed Flash-Next entry now uses. Below
-  32K depth the smaller window is ~3 % faster and ~4 GiB cheaper, so a deployment that only ever serves short prompts can set
-  131072; for anything that touches a long document, 262144 is the one that answers. Decode at depth is flat (62.6 → 62.9 t/s
-  from 200K up to 128K), so the cost of the bigger window is memory, not speed.
+- **Recommendation for the Qwen4 entry on halo**: **262144**, the same window the deployed Flash-Next entry serves
+  (its live config sets a context of 262144). Its measured cost is memory: 4.1 GiB more KV, no prefill change, and the ~3 % decode
+  difference at 32K depth is not resolved at one run each. A deployment that only ever serves short prompts can set 131072 and
+  save that ~4 GiB; for anything that touches a long document, 262144 is the one that answers. Decode at depth is flat
+  (62.6 → 62.9 t/s from 200K to 128K), so the bigger window costs memory, not speed.
 
 ## Arms
 
@@ -380,12 +383,13 @@ python3 $D/probe.py analyze --rows $WORK/rows/rows.jsonl --ref q4-A2-C --ref2 q4
 ```
 
 `--ref`/`--ref2` must be the rows to compare **against** — `probe.py analyze` skips the labels it is given as refs, so A4 is
-the row printed. The tokenizer binary has to be the bench-only **b13171** build: build it into a fresh link with the A2 block's
-`nix build --impure --expr … -o $WORK/result-vulkan-b13171`, and do not rely on an existing link of that name —
-`backend`'s earlier session left `/home/noams/strata-qwen4/result-vulkan-b13171` pointing at the repo's **b12927** pin (which
-refuses the same pre-tokenizer the server does) while the b13171 build here lives at
-`/home/noams/strata-qwen4/result-llama-b13171`. `KEEP_OFFLINE=1` keeps the session offline between rows; the last row of a
-session must not set it, because `run.sh`'s exit path is what reloads the resident model.
+the row printed. The tokenizer binary has to be the bench-only **b13171** build, and this session used exactly one such
+artifact: `/home/noams/strata-qwen4/result-llama-b13171/bin/llama-tokenize` (the same link supplies the depth rows' `VULKAN_BIN`).
+If that link is not on the machine, rebuild the b13171 expression with the A2 block above and point `--tokenizer-bin` and
+`VULKAN_BIN` at the result — in this session's dir the older `result-vulkan-b13171` link (the name the A2 block builds into) had
+been re-pointed at the repo's **b12927** pin, which refuses the same pre-tokenizer the server does, so do not assume that name is
+b13171. `KEEP_OFFLINE=1` keeps the session offline between rows; the last row of a session must not set it, because `run.sh`'s
+exit path is what reloads the resident model.
 
 The A2-depth rows (llama.cpp Vulkan, one `--quick` run each, from the 200,000-token cache kept in the A4 work dir):
 
@@ -423,7 +427,8 @@ supports Qwen4-35B-A3B on gfx1151 and what it publishes. The prior state is
   not this repo's (18.4 GB `.hgn`, not the GGUF or the `.strata`), so none of those figures transfer to A1–A4.
 - **Gufo (`gufo-org/gufo`, MIT, current `v0.42.0` of 2026-12-12) supports it** — `docs/models/qwen4-35b-a3b.md`, text and
   images, reading **the same `unsloth/Qwen4-35B-A3B-GGUF` `UD-Q4_K_XL` files as A2/A1** plus a Q8 build, with the built-in MTP
-  or a DFlash2 drafter. Published in its `docs/models/qwen4-35b-a3b.md` (“As of December 7, 2026”, short answers): **decode 125 t/s
+  or a DFlash2 drafter. Published in its `docs/models/qwen4-35b-a3b.md` (“As of December 7, 2026”, short answers) for Strix Halo
+  (Ryzen AI MAX+ 395 / Radeon 8060S gfx1151; its doc names no particular host): **decode 125 t/s
   (built-in MTP) / 135 (DFlash2) at one user, 220 / 242 aggregate at 8 users, prefill ≈ 3,300 t/s (Q4)**; the v0.42.0
   release notes claim ≈ +18 % decode on the Q8KXL quant, with or without the drafter.
   This engine was skipped here after its `UD-Q4_K_XL` load wedged halo's GPU on 2026-10-05, so its numbers are its own, not

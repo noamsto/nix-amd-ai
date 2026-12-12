@@ -78,7 +78,8 @@ load and 75.4 GiB of MemAvailable; llama.cpp b13171 Vulkan on the same card meas
 normalized against 73.7 s because the engine reused no prompt prefix on that row. Greedy correctness passes (9/20 exact against
 llama.cpp, sanity 10/10). The Ultra pack is a different quantization from the GGUF arms' `UD-Q4_K_XL` (6.21 average bits per
 expert weight against 16 in the BF16 original, per its model card), so these percentages are a whole-path comparison of two
-serving paths, not an engine-only one. Upstream's `docs/QWEN4_35B.md` §15 figures are the EXACT switch's gain over its 0.1.75.1 engine
-within `.strata` builds, not a claim against llama.cpp.
+serving paths, not an engine-only one. Upstream's `docs/QWEN4_35B.md` §15 reports those percentages for `.strata` builds against its
+0.1.75.1 engine; the section does not state that run's `STRATA_HALO_Q4`/`_EXACT` environment, so the switch's own share is not
+established, and none of it is a claim against llama.cpp.
 
 **The Flash-Next pin stays on v0.2.15.** `strata` continues to build v0.2.15 (`c775728`), the engine halo serves, because the v0.2.29 tree moved its build (CMake project under `engine/`), vendored ggml and dropped the MMQ switches, so bumping it needs its own regression bench on the Flash-Next GGUF path — that row is the follow-up that would let the two trees collapse into one. Two related gaps: vision and server for Qwen4, and the repo's pinned llama.cpp (b12927), which refuses the Qwen4 file (`unknown pre-tokenizer type: 'qwen4'`) — the reason the bench's llama.cpp arm is a bench-only b13171 build; serving Qwen4 through the pinned llama.cpp would need a pin bump of its own.
