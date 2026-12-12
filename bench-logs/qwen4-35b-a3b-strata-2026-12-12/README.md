@@ -30,8 +30,9 @@ paths on two different-quality packs, which is what the serving decision needs, 
 
 **llama.cpp b13171 Vulkan is the fastest engine for Qwen4-35B-A3B on gfx1151, and Strata should not become its serving path
 on this card.** Strata's `.strata` pack path (A4, the path upstream's Strix Halo gains were measured on) is the faster of the
-two Strata arms and roughly halves the GGUF path's prefill gap — 761.6 / 738.2 t/s at 4K / 32K against the GGUF arm's 522.2 /
-478.4, +46 % / +54 % — and it takes decode from 45.8 to 54.4 t/s at 32K depth (+19 %). It still trails llama.cpp Vulkan by
+two Strata arms and closes about 40 % / 44 % of the absolute prefill gap to llama.cpp at 4K / 32K (the ratio gap closes
+58 %) — 761.6 / 738.2 t/s against the GGUF arm's 522.2 / 478.4, +46 % / +54 % — and it takes decode from 45.8 to 54.4 t/s at
+32K depth (+19 %). It still trails llama.cpp Vulkan by
 1.5× / 1.4× on prefill and 1.36× on 32K decode (54.4 against 74.2), and its agent replay is 315.0 s normalized against 73.7 s:
 4.3×, and worse than the GGUF arm's 128.8 s, because this engine reused no prompt prefix on the replay (see below). Memory is
 comparable (30.8 GiB of GTT after load against 27.9) and MemAvailable is lower (75.4 against 89.7 GiB). Greedy correctness
@@ -39,8 +40,8 @@ passes on all three measured Qwen4 arms (A4 sanity 10/10, 9/20 exact against lla
 so the gap is speed, not answers. The package therefore stays the opt-in engine program, now with both engine programs
 (`strata` for the GGUF build, `strata-q4-lite` for the `.strata` packs); llama.cpp stays the Qwen4 serving path. Upstream's
 `docs/QWEN4_35B.md` §15 figures (+9–11 % prompt, +15–16 % decode, +19–21 % MTP) are gains of its EXACT switch against the
-0.1.75.1 engine **within `.strata` builds** — measured here as the A1 → A4 step, not as a claim against llama.cpp, and not
-contradicted by these rows.
+0.1.75.1 engine **within `.strata` builds**; nothing here re-measures that comparison (A1 ran the switch too, and the A1 → A4
+step also changes the container, the quantization and the program), and no row here contradicts §15.
 
 | (halo, MTP on, one run each) | **A1** Strata q4_lite GGUF, 131072 ctx | **A2** llama.cpp b13171 Vulkan, 131072 ctx | **A3** Flash-Next on Strata v0.2.15, 131072 ctx (cited) | **A4** Strata `.strata` Ultra, 131072 ctx |
 | --- | ---: | ---: | ---: | ---: |
@@ -61,7 +62,7 @@ contradicted by these rows.
 
 - The columns are **not four measurements of one thing**: A1 and A2 are the same Qwen4 `UD-Q4_K_XL` file on two engines; A4 is
   the `.strata` Ultra pack on Strata's own pack engine — a different quantization (see the model paragraph above), so A4 against
-  A2 compares two complete serving paths and A1 → A4 isolates the engine change; A3 is the production Qwen3.8-Flash-Next
+  A2 compares two complete serving paths, and A1 → A4 changes the container, the quantization and the program together; A3 is the production Qwen3.8-Flash-Next
   `UD-IQ4_XS-v31` on the Flash-Next engine and is **cited, not re-measured**. It is here as the reference point for what halo's
   serving path does today, not as a further Qwen4 arm.
 - The A1/A2 numbers are means of the probe's own iterations inside the row: 3 prefill runs at 4K (522.2 ± 17.4 Strata,
@@ -96,11 +97,11 @@ contradicted by these rows.
   (the pin has `src/models/qwen4exp.cpp` but no Qwen4 tokenizer). A2 is therefore a **bench-only b13171 build**, not the pin the
   flake ships or the build lemond serves; serving Qwen4 through the pinned llama.cpp is a follow-up that needs a pin bump of its
   own.
-- **Upstream's `STRATA_HALO_Q4` claims are for `.strata` pack builds and were not tested here.** Upstream reports +15–16 %
-  decode, +19–21 % MTP and +9–11 % prompt from those paths, measured on **`.strata` pack builds** (`docs/QWEN4_35B.md` §15). A1 is a GGUF build (trunk view
-  + PLE table + compat pack); the bench did not run the `.strata` (strata-q4-lite) path at all, so no cell here reproduces or
-  contradicts those figures. What the switches did on this arm is inside the A1 row and cannot be separated from it — the
-  switch-off engine was not run.
+- **Upstream's `STRATA_HALO_Q4` claims are not separated by any cell here.** A1 is a GGUF build that already ran
+  `STRATA_HALO_Q4=1` with `_EXACT=1`, so the switch-off engine was never measured and A1's cells cannot isolate what the switch
+  did. A4 runs the `.strata` path the upstream figures describe (`docs/QWEN4_35B.md` §15), but on the Ultra pack and the
+  standalone program, so the A1 → A4 step changes the container, the quantization and the program at once: it is the pack
+  path's end-to-end gain, not §15's switch gain.
 - **One shape probe**: `--prefill 16384` instead of `--prefill auto` changes nothing material — prefill 4K 532.8, decode 512 45.6
   (against 522.2 / 47.9), at a higher peak GTT (31.4 GiB against 29.7).
 - **Two discarded A2 attempts, and they are not load timeouts.** The A2 speed row appears three times in this session's
@@ -125,9 +126,12 @@ on the same corpus revision (`4166bc4`) at 200,000 tokens so the 128K and 200K s
 | `q4-A2D-d128k-c262k` | 130,036 | 262144 | 828.0 | 62.9 | 0.772 | 31.9 / 33.2 | 84.7 | 12.0 |
 | `q4-A2D-d200k-c262k` | 200,033 | 262144 | 730.5 | 62.6 | 0.803 | 31.9 / 34.2 | 85.1 | 8.0 |
 
-- **Asking for 262144 costs 4.1 GiB of GTT and about 3 % of decode at 32K depth, and buys nothing at 32K**: 69.1 against 71.0
-  t/s at the same 32K depth, prefill unchanged (1076.5 against 1051.1, inside the row's own spread), 31.9 GiB after load against
-  27.9. The KV cache is q8_0 on both (`-ctk q8_0 -ctv q8_0` in the probe's fixed argv), so the difference is the allocation.
+- **Asking for 262144 costs 4.1 GiB of GTT, and buys nothing at 32K depth.** The only resolved cost is memory: 31.9 GiB after
+  load against 27.9 (peak 32.9 against 28.8), while prefill is unchanged (1076.5 against 1051.1). The KV cache is q8_0 on both
+  (`-ctk q8_0 -ctv q8_0` in the probe's fixed argv), so the difference is the allocation. The decode cells at 32K depth came out
+  71.0 against 69.1 t/s, but **that difference is not claimed**: these are single `--quick` rows (one temperature-0.7 run plus
+  the greedy one), which is also why 71.0 sits 4 % below the verdict table's 74.2 — that cell is a mean of three runs. Read the
+  window's decode cost as "not resolved at one run each".
 - **Where the larger context pays**: at 128K and 200K depth decode still runs 62.9 and 62.6 t/s (prefill 828.0 / 730.5), so a
   262144 entry serves a 200K-token request rather than refusing it. On a 104 GiB GTT card the peak (34.2 GiB) is affordable.
 - **Recommendation for the Qwen4 entry on halo**: **262144**, the same window the deployed Flash-Next entry now uses. Below
@@ -333,18 +337,20 @@ curl -fL -o $WORK/Qwen4-35B-A3B-MTP-ptq-e45bb9529f2e.strata "$BASE/Qwen4-35B-A3B
 for f in tokenizer.json tokenizer_config.json chat_template.jinja generation_config.json; do
   curl -fL -o "$WORK/tokenizer-hf/$f" "$BASE/tokenizer/$f"
 done
-# bytes + sha256 against qwen4_family.FILES (terminal/strata_control on sys.path); the observed values in $WORK/downloads.txt
-$WORK/result-qwen4-py/bin/python3 - <<'EOF'
+# bytes + sha256 against qwen4_family.FILES (streamed: the pack is 28 GB, reading it into one bytes object costs that much RAM)
+export WORK=/home/noams/strata-q4lite
+$WORK/result-qwen4-py/bin/python3 - "$WORK" <<'EOF'
 import sys, hashlib, os
-sys.path.insert(0, os.environ['WORK'] + '/strata-src/terminal')
+sys.path.insert(0, sys.argv[1] + '/strata-src/terminal')
 from strata_control.qwen4_family import FILES
-W = os.environ['WORK']
+W = sys.argv[1]
 for pin, local in (('Qwen4-35B-A3B-Ultra.strata', 'Qwen4-35B-A3B-Ultra.strata'),
                    ('Qwen4-35B-A3B-PLE-Q4.gguf', 'Qwen4-35B-A3B-PLE-Q4.gguf'),
                    ('Qwen4-35B-A3B-MTP.strata', 'Qwen4-35B-A3B-MTP-ptq-e45bb9529f2e.strata')):
     n, sha = FILES[pin]
     p = os.path.join(W, local)
-    h = hashlib.sha256(open(p, 'rb').read()).hexdigest()
+    with open(p, 'rb') as f:
+        h = hashlib.file_digest(f, 'sha256').hexdigest()
     print(local, os.path.getsize(p) == n, h == sha, h)
 EOF
 # the publish form of the tokenizer is not the serve form: <pack>/tokenizer needs vocab.json
@@ -356,9 +362,10 @@ $WORK/result-qwen4-py/bin/python3 -c "import sys; sys.path.insert(0,'$WORK/strat
 its on-the-fly tokenizer covers Hy4-Flash / Inkling / Ling only, never Qwen4 — the conversion above is what upstream's setup
 does (`setup.py`, `qwen4_tokenizer_dir`), and skipping it leaves every row at `server exited before becoming ready`.
 
-Rows (one row per call; `set -a; . $WORK/arm.env; set +a` first, which sets `LEMOND_MODEL=Qwen3.8-Flash-Next-Strata`,
-`OUT`, `CACHE`, `CORPUS_REV`, `STRATA_CTX`, `NEED_GIB`, `STRATA_Q4LITE_BIN`, `STRATA_MODEL`, `STRATA_PLE`, `STRATA_MTP`,
-`STRATA_PACK`, `STRATA_REPO`, `STRATA_PY`):
+Rows (one row per call; `set -a; . $WORK/arm.env; set +a` first, which sets `LEMOND_MODEL=Qwen3.8-Flash-Next-Strata`, `OUT`,
+`CACHE`, `CORPUS_REV`, `STRATA_CTX`, `NEED_GIB`, `STRATA_Q4LITE_BIN`, `STRATA_MODEL`, `STRATA_PLE`, `STRATA_MTP`,
+`STRATA_PACK`, `STRATA_REPO`, `STRATA_PY`; the `analyze` call also needs `SHARD1` from the A1 block above, and the depth rows
+below spell their files out):
 
 ```sh
 D=bench-logs/qwen38-flash-next-engine-bakeoff-2026-10-05
@@ -373,18 +380,21 @@ python3 $D/probe.py analyze --rows $WORK/rows/rows.jsonl --ref q4-A2-C --ref2 q4
 ```
 
 `--ref`/`--ref2` must be the rows to compare **against** — `probe.py analyze` skips the labels it is given as refs, so A4 is
-the row printed. The tokenizer binary has to be the b13171 build: in this session's `$WORK` that is
-`/home/noams/strata-qwen4/result-llama-b13171` (the `result-vulkan-b13171` link is the **b12927** pin, which refuses the same
-pre-tokenizer the server does). `KEEP_OFFLINE=1` keeps the session offline between rows; the last row of a session must not set
-it, because `run.sh`'s exit path is what reloads the resident model.
+the row printed. The tokenizer binary has to be the bench-only **b13171** build: build it into a fresh link with the A2 block's
+`nix build --impure --expr … -o $WORK/result-vulkan-b13171`, and do not rely on an existing link of that name —
+`backend`'s earlier session left `/home/noams/strata-qwen4/result-vulkan-b13171` pointing at the repo's **b12927** pin (which
+refuses the same pre-tokenizer the server does) while the b13171 build here lives at
+`/home/noams/strata-qwen4/result-llama-b13171`. `KEEP_OFFLINE=1` keeps the session offline between rows; the last row of a
+session must not set it, because `run.sh`'s exit path is what reloads the resident model.
 
-The A2-depth rows (llama.cpp Vulkan, one `--quick` run each, from the 200,000-token cache):
+The A2-depth rows (llama.cpp Vulkan, one `--quick` run each, from the 200,000-token cache kept in the A4 work dir):
 
 ```sh
-set -a; . /home/noams/strata-qwen4/arm.env; set +a
+set -a; . /home/noams/strata-qwen4/arm.env; set +a                 # the A1/A2 session's corpus cache and sidecar
+SHARD1=/var/lib/models/hf/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf
 export VULKAN_BIN=/home/noams/strata-qwen4/result-llama-b13171/bin/llama-server
 export Q4KXL=$SHARD1 DRAFT_GGML=/home/noams/strata-qwen4/mtp-sidecar.gguf
-export OUT=$WORK/rows/depth.jsonl CACHE=$WORK/cache-depth.json
+export OUT=/home/noams/strata-q4lite/rows/depth.jsonl CACHE=/home/noams/strata-q4lite/cache-depth.json
 $D/run.sh corpus --corpus-depth 200000        # builds every slice up to 200,000 tokens from the same rev
 LLAMA_CTX=131072 KEEP_OFFLINE=1 $D/run.sh vulkan-q4kxl --label q4-A2D-d32k-c131k --do decode32k --quick
 LLAMA_CTX=262144 KEEP_OFFLINE=1 $D/run.sh vulkan-q4kxl --label q4-A2D-d32k-c262k --do decode32k --quick
@@ -393,8 +403,9 @@ LLAMA_CTX=262144 KEEP_OFFLINE=1 $D/run.sh vulkan-q4kxl --label q4-A2D-prefill128
 LLAMA_CTX=262144 $D/run.sh vulkan-q4kxl --label q4-A2D-d128k-c262k --do decode128k --quick   # last: restores lemond
 ```
 
-A corpus shorter than a slice now yields fewer slices instead of failing the build (`--corpus-depth`); a depth group whose
-slice is missing fails by name, and that cell is written "not measured".
+`--corpus-depth` defaults to 130000 (the A1–A4 cache depth) and is set to 200000 for these rows; a corpus that yields fewer
+tokens than the requested depth fails the build with `corpus yields only N tokens < depth D`, and a row whose slice is absent
+fails as a row (not as one cell), so ask for the depth the groups need.
 
 ## Other engines: Halogen and Gufo (desk check, no run, #392)
 
@@ -412,8 +423,9 @@ supports Qwen4-35B-A3B on gfx1151 and what it publishes. The prior state is
   not this repo's (18.4 GB `.hgn`, not the GGUF or the `.strata`), so none of those figures transfer to A1–A4.
 - **Gufo (`gufo-org/gufo`, MIT, current `v0.42.0` of 2026-12-12) supports it** — `docs/models/qwen4-35b-a3b.md`, text and
   images, reading **the same `unsloth/Qwen4-35B-A3B-GGUF` `UD-Q4_K_XL` files as A2/A1** plus a Q8 build, with the built-in MTP
-  or a DFlash2 drafter. Published on Strix Halo (2026-12-07, short answers): **decode 125 t/s (MTP) / 135 (DFlash2) at one user,
-  220 / 242 aggregate at 8 users, prefill ≈ 3,300 t/s (Q4)**; 0.42.0 claims ≈ +18 % decode on the Q8KXL quant.
+  or a DFlash2 drafter. Published in its `docs/models/qwen4-35b-a3b.md` (“As of December 7, 2026”, short answers): **decode 125 t/s
+  (built-in MTP) / 135 (DFlash2) at one user, 220 / 242 aggregate at 8 users, prefill ≈ 3,300 t/s (Q4)**; the v0.42.0
+  release notes claim ≈ +18 % decode on the Q8KXL quant, with or without the drafter.
   This engine was skipped here after its `UD-Q4_K_XL` load wedged halo's GPU on 2026-10-05, so its numbers are its own, not
   re-measured. On the same file A2 measured 59.3 / 74.2 t/s, so a Gufo arm is the one follow-up most likely to move the verdict.
 
