@@ -3,12 +3,21 @@
 #
 # Usage (repo root): OUT=rows.jsonl CACHE=cache.json CORPUS_REV=<sha> \
 #     bench-logs/qwen38-flash-next-engine-bakeoff-2026-10-05/run.sh <preset> [probe.py args...]
-# Presets: corpus vulkan stock-hip strix-hip strix-hip-hlb gsq-hip gsq-hip-hlb gufo vulkan-q4kxl strata strata-fast exec
+# Presets: corpus vulkan stock-hip strix-hip strix-hip-hlb gsq-hip gsq-hip-hlb gufo vulkan-q4kxl strata strata-fast
+# strata-qwen4 exec
 # The strata presets (Strata's own server and engine, #257) need STRATA_REPO (checkout), STRATA_PY (python with the
 # server's deps), STRATA_ENGINE (the `strata` binary), STRATA_PACK (iq_pack output) and STRATA_EXPERT_CACHE (an explicit
 # --expert-cache blob count: `auto` sizes from MemAvailable on a unified-memory APU and can exceed the GTT limit).
 # Optional: STRATA_MTP_RT (draft layer dir), STRATA_MMPROJ + STRATA_VISION_BIN (images on), STRATA_LIB_DIRS (colon
 # separated), STRATA_TUNING (hipBLASLt table), STRATA_CTX (default 131072).
+# strata-qwen4 is the same server for the Qwen4-35B-A3B shape instead: STRATA_ENGINE must be an engine built at the
+# q4_lite geometry, fed the UD-Q4_K_XL trunk view (Q4TRUNK) plus the PLE table (Q4PLE), with this shape's expert
+# profile (STRATA_PROFILE) and the in-file blk.40 drafter (STRATA_MTP_RT); Q4TRUNK, Q4PLE, STRATA_PROFILE and
+# STRATA_MTP_RT are all required here. STRATA_HALO_Q4=1 + STRATA_HALO_Q4_EXACT=1 turn on the compiled-in gfx1151 paths
+# and are set in the preset rather than inherited, so a GGUF row is reproducible from the command line alone; NEED_GIB
+# defaults to 70. STRATA_PACK here is this shape's own iq_pack output (its tokenizer/ plus compat metadata) taken from
+# the trunk view, not the Flash-Next IQ4 pack the paragraph above describes. The lazy-off fit-check floor counts the
+# default trunk only, while this arm also maps the PLE table and the expert tensors, so NEED_GIB is the real gate.
 # Remaining args go to probe.py (e.g. --label vulkan-speed --do prefill4k,decode512). Each call is one probe
 # invocation. VULKAN_BIN / STOCK_BIN / STRIX_BIN / GSQ_BIN are required by the presets that use them. EXTRA_ARGS is
 # appended to a llama preset's server flags (e.g. EXTRA_ARGS="-ctk f16 -ctv f16"; later flags win). LLAMA_CTX and
@@ -203,6 +212,27 @@ strata | strata-fast)
         strata_env+=(STRATA_PF_FUSED=1 STRATA_PF_GEMM=1 STRATA_HC_UPMIX=1 STRATA_PA_FAST=1 STRATA_HIP_WMMA=1
             STRATA_SELECT_WMMA=1 STRATA_HC_Q8=1 STRATA_PF_SWITCH_MIN_T=4096)
     fi
+    flags="$flags${EXTRA_ARGS:+ $EXTRA_ARGS}"
+    ;;
+strata-qwen4)
+    need STRATA_REPO STRATA_PY STRATA_ENGINE STRATA_PACK Q4TRUNK Q4PLE STRATA_PROFILE STRATA_MTP_RT STRATA_EXPERT_CACHE
+    mode=strata
+    NEED_GIB=${NEED_GIB:-70}
+    target=$Q4TRUNK
+    profile=$STRATA_PROFILE
+    profile="'${profile//\'/\'\\\'\'}'" # single-quoted for the same reason as the strata preset
+    q4trunk="'${Q4TRUNK//\'/\'\\\'\'}'" # likewise; these two paths reach probe.py through the same flag string
+    q4ple="'${Q4PLE//\'/\'\\\'\'}'"   # likewise
+    # Qwen4-35B-A3B on the q4_lite engine: the trunk view plus the PLE table are dense GGUF inputs, the expert profile
+    # points the expert cache at this shape's routing, and the drafter is the in-file blk.40 runtime, which probe.py
+    # passes as --mtp from STRATA_MTP_RT. --pack and --native come from probe.py; --spec 2 --spec-min-p 0.5 is this
+    # arm's drafter policy. --mmap-experts and an explicit --expert-cache count, as in the strata preset, because the
+    # host's memory is shared.
+    flags="--native-dense-gguf $q4trunk --ple-gguf $q4ple --expert-profile $profile --prefill auto --spec 2 --spec-min-p 0.5 --kv int8 --mmap-experts --expert-cache $STRATA_EXPERT_CACHE --vram-reserve-mib 700"
+    # STRATA_HALO_Q4 turns on the Halo paths compiled in by -DSTRATA_HALO_Q4_BUILD=ON; _EXACT keeps them
+    # answer-preserving. Set here rather than inherited, so the row does not depend on the caller's environment.
+    strata_env=("STRATA_HIPBLASLT_TUNING=${STRATA_TUNING:-$STRATA_REPO/tools/hip/gfx1151-hipblaslt-100401.txt}"
+        STRATA_HALO_Q4=1 STRATA_HALO_Q4_EXACT=1)
     flags="$flags${EXTRA_ARGS:+ $EXTRA_ARGS}"
     ;;
 gufo)

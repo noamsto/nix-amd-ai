@@ -28,6 +28,7 @@ On Apple Silicon (`aarch64-darwin`) the same flake also serves the cross-platfor
 | `vllm-rocm` | Experimental vLLM ROCm backend, relocated from a prebuilt bundle; opt-in via `enableVllm` (see [vLLM](#opt-in-vllm-rocm-backend)) | Repackaged from the [lemonade-sdk/vllm-rocm](https://github.com/lemonade-sdk/vllm-rocm) prebuilt |
 | `ds4` | DeepSeek V4 inference engine, Strix Halo (`gfx1151`) ROCm backend (`ds4`, `ds4-server`, `ds4-bench`, `ds4-eval`, `ds4-agent`) | Built from [antirez/ds4](https://github.com/antirez/ds4) |
 | `strata` | Qwen3.8-Flash-Next engine on TheRock ROCm 7.14.1, Strix Halo (`gfx1151`); opt-in lemond backend via `hardware.amd-npu.strata` ([section](#opt-in-strata-backend-strix-halo)) | Built from [Niko1221/Strata](https://github.com/Niko1221/Strata) |
+| `strata-qwen4` | Qwen4-35B-A3B engine program from the same upstream repository at the `q4_lite` shape, Strix Halo (`gfx1151`); engine program only, not a lemond backend ([details](docs/strata.md#second-engine-strata-qwen4-qwen4-35b-a3b-q4_lite)) | Built from [Niko1221/Strata](https://github.com/Niko1221/Strata) |
 | `gaia` | AMD GAIA agent framework launcher (`gaia`, `gaia-mcp`) | `uvx` wrapper around [amd/gaia](https://github.com/amd/gaia) |
 | `unsloth-studio` | Unsloth Studio (local UI to run and fine-tune LLMs) in an FHS env with AMD ROCm torch; opt-in, not built by CI ([section](#opt-in-unsloth-studio-strix-halo)) | `buildFHSEnv` wrapper around [unslothai/unsloth](https://github.com/unslothai/unsloth)'s installer (AGPL-3.0) |
 | `benchmark` | Multi-backend benchmark harness | `nix run .#benchmark` |
@@ -373,6 +374,8 @@ hardware.amd-npu = {
 **Upgrading.** The default quant is now `UD-IQ4_XS-v31` (about 94 GB, not in the cache yet): fetch it before switching, or set `strata.quant = "UD-IQ4_XS"` to keep the September file; see [docs/strata.md](docs/strata.md).
 
 **Costs.** An 8.9 GiB Nix closure (the pinned SDK), built with `-march=native` so the output is specific to the building host's CPU. It is `gfx1151` only and experimental upstream. CI does not build it, so enabling it compiles it locally.
+
+The same upstream repository also builds `strata-qwen4`, the Qwen4-35B-A3B engine program at the `q4_lite` shape: engine program only, not a lemond backend, and on one Strix Halo host its GGUF path was not the faster engine. Prep recipe, verdict and the Flash-Next pin decision: [docs/strata.md](docs/strata.md#second-engine-strata-qwen4-qwen4-35b-a3b-q4_lite).
 
 **Memory.** About 67 GiB of GTT at 131072 context on halo with the September `UD-IQ4_XS` file; the v31 default measured 61.6 GiB at peak (61.1-61.6 GiB loaded) with a 20000-expert cache, on v0.2.13 and on v0.2.15 ([bench](bench-logs/qwen38-flash-next-strata-v0.2.15-2026-11-16/README.md)). lemond counts loaded models per slot, not memory, so keep one LLM slot (`lemonade.settings.max_loaded_models`) or unload the resident model first. First-run pack and MTP build timings, the behind-lemond limits and the timeout behaviour are in [docs/strata.md](docs/strata.md).
 

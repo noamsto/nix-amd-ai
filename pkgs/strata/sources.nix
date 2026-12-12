@@ -6,6 +6,12 @@
     rev = "c77572806996349b49995e4f98d41b5294d36a21";
     hash = "sha256-ehbQHpljUeclywp0ubGcrGG+xQ35SppRoosVWZLJiDY=";
   };
+  # v0.2.29, the tree the qwen4 engine (#390) builds; `strata` above stays the v0.2.15 pin that the Flash-Next engine
+  # and the prepare stamps use, so bumping one does not move the other.
+  strata-qwen4 = {
+    rev = "3f72fa282604d2405e00a73c928c5076bc0c0df0";
+    hash = "sha256-R6x4TS2vj+8aZYD5hf2Jh5QJ5G9BGKelgNyRwxhM6f0=";
+  };
   ggml = {
     rev = "3cf03257f219afbe7334045ff7c6a06ac68c627d";
     hash = "sha256-SRGoXa+4ACBCB3eaG9XFYhMN1i0FyPEy9Rrer+dFGYI=";
@@ -49,5 +55,9 @@
     version = "7.14.1";
     url = "https://repo.amd.com/rocm/tarball-multi-arch/therock-dist-linux-gfx1151-7.14.1.tar.gz";
     hash = "sha256-xA6PK9ZjCn0RVXx2K5nG+or7BMm9DlHtFnXuHKJK+wA=";
+    # The hipBLASLt version in this tarball. The engine's tuning-table lookup encodes
+    # `<arch>-hipblaslt-<hipBLASLt version>.txt`, so this number moves with `version` above; the gfx1151 table for it
+    # lives in the upstream tree at terminal/tools/hip/.
+    hipblaslt = "100401";
   };
 }
