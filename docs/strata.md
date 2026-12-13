@@ -44,12 +44,42 @@ Settings the module defaults (`modelName`, `contextSize`, `vision.enable`) may b
 
 Unloading the model or stopping lemond ends the engine's whole process group within lemond's stop window.
 
-## Second engine: `strata-qwen4` (Qwen4-35B-A3B, `q4_lite`)
+## Second engine: `strata-qwen4` and `strata-q4lite` (Qwen4-35B-A3B, `q4_lite`)
+
+Qwen4-35B-A3B arrives in two container forms and Strata serves each with its own program: a GGUF build on the `strata` engine
+(`strata-qwen4`) and its published `.strata` packs on `strata-q4-lite` (`.#strata-q4lite`).
 
 `strata-qwen4` is the flake attribute for the same upstream engine built for Qwen4-35B-A3B: [Niko1221/Strata](https://github.com/Niko1221/Strata) v0.2.29 (`3f72fa2`), HIP, `gfx1151`, against the same pinned TheRock ROCm 7.14.1 as `strata`, compiled at the `q4_lite` shape (`-DSTRATA_GEOMETRY=q4_lite`) with the Strix Halo speed paths built in (`-DSTRATA_HALO_Q4_BUILD=ON`). `strata --geometry` prints `q4_lite`; the program reports itself as the 0.1.77 engine. It installs `bin/strata` — no `strata-vision`, no `strata-server`, no `share/strata` — because it is an engine program for benches and opt-in use, not a module backend: `hardware.amd-npu.strata` gained no option for it, and serving Qwen4 behind lemond is a follow-up. The gfx1151 hipBLASLt tuning table does travel with it, at `bin/tuning/gfx1151-hipblaslt-100401.txt` — where the engine looks for `<arch>-hipblaslt-<hipBLASLt version>.txt` beside its own binary — so a start needs no `STRATA_HIPBLASLT_TUNING`, while the bench preset in `run.sh` sets that variable explicitly. `-DSTRATA_HALO_Q4_BUILD` is a build flag, not a runtime one: it compiles the Halo paths in, and they stay dormant until an operator sets `STRATA_HALO_Q4=1` on a `gfx1151` card, with `STRATA_HALO_Q4_EXACT=1` narrowing them to the forms whose greedy output is bitwise identical to the switch-off engine. Upstream's Control sets that pair on its own only for `.strata` pack builds, so a GGUF start must set it.
 
 Preparing a Qwen4 model takes four steps, run from the pinned source tree (`nix build .#strata-qwen4.src` gives it; the package ships no tools): `terminal/tools/qwen4_split_gguf.py` turns the published 41-block Unsloth GGUF into a 40-block trunk view, then `terminal/tools/iq_pack.py --compat-bf16`, then `terminal/tools/make_profile.py --no-base --n-layer 40 --n-expert 256`, then `terminal/tools/qwen4_mtp_rt.py --experts native` builds the drafter from the in-file `blk.40` with `terminal/data/draft_vocab.bin` copied beside it. The engine then starts with `--pack <pack> --native <trunk> --native-dense-gguf <trunk> --ple-gguf <original shard 2> --expert-profile <profile> --mtp <drafter>`, and with `STRATA_HALO_Q4=1` on a Strix Halo (add `STRATA_HALO_Q4_EXACT=1` for the answer-preserving form).
 
+**The `.strata` pack builds run on `strata-q4-lite` (`.#strata-q4lite`).** The Compact, Balanced and Ultra packs are
+downloaded, not prepared: `terminal/data/qwen4-sources.json` (`"released": true`) names
+`https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata/resolve/main`, and `strata_control/qwen4_family.py` pins the bytes
+and sha256 of each pack, of the PLE table (`Qwen4-35B-A3B-PLE-Q4.gguf`, 11.5 GB) and of the drafter
+(`Qwen4-35B-A3B-MTP.strata`, published as `Qwen4-35B-A3B-MTP-ptq-e45bb9529f2e.strata`). `pkgs/strata/q4lite.nix` builds the
+standalone CMake project `engine/src/q4lite` of the same v0.2.29 tree (`-DQ4LITE_HIP=ON`, `-DQ4LITE_HIP_ARCH=gfx1151`,
+`-DSTRATA_ENABLE_HIP=ON -DSTRATA_GEOMETRY=q4_lite -DSTRATA_HALO_Q4_BUILD=ON`) and installs one program, `bin/strata-q4-lite`
+(engine `0.1.77`); the HTTP server and the tokenizer stay in Python (`terminal/serve/server.py`, which recognizes the program by
+its name and starts it with `--serve`). A start needs `--model <Qwen4-35B-A3B-Ultra.strata> --ple-gguf <PLE-Q4.gguf> --mtp
+<MTP.strata>`, a tokenizer directory in the **serve** form — the publish form's four HF files converted once with
+`strata_tokenizer.extract_hf(<hf>/tokenizer, <pack>, pre="qwen35")` (upstream's `setup.py` step), because the server refuses a
+start without `<pack>/tokenizer/vocab.json` and has no Qwen4 fallback — and `STRATA_HALO_Q4=1 STRATA_HALO_Q4_EXACT=1` on this
+card. The engine program has no tokenizer and no HTTP, and — unlike `strata` — it reads no hipBLASLt tuning table, so the
+package ships none.
+
 **Verdict: not the faster engine on Qwen4 in GGUF form on `gfx1151`.** Measured 2026-12-12 on one Strix Halo host (gfx1151, kernel 7.3.8, the `UD-Q4_K_XL` file, 131072 context): prefill 522 / 478 t/s at 4K / 32K and decode 47.9 / 45.8 t/s at 512 / 32K depth, agent replay 128.8 s; the same file on a bench-only llama.cpp b13171 Vulkan build gave prefill 1131 / 1065 t/s, decode 59.3 / 74.2 t/s and replay 73.7 s, in the same memory band (29.5 vs 27.9 GiB of GTT). The [Qwen4 bench](../bench-logs/qwen4-35b-a3b-strata-2026-12-12/README.md) has the arms, flags and footprint.
+
+**The `.strata` path is faster than the GGUF path but still behind llama.cpp, so the serving path stays llama.cpp.** Measured
+2026-12-12 on the same host (Ultra pack, `strata-q4-lite`, MTP on, 131072 context): prefill 761.6 / 738.2 t/s at 4K / 32K
+(+46 % / +54 % over the GGUF arm), decode 52.3 / 54.4 t/s at 512 / 32K depth (+19 % at 32K), footprint 30.8 GiB of GTT after
+load and 75.4 GiB of MemAvailable; llama.cpp b13171 Vulkan on the same card measured 1131.1 / 1065.4 t/s prefill and 59.3 /
+74.2 decode, so the pack path still trails it 1.5× on prefill and 1.36× on 32K decode, and its agent replay is 315.0 s
+normalized against 73.7 s because the engine reused no prompt prefix on that row. Greedy correctness passes (9/20 exact against
+llama.cpp, sanity 10/10). The Ultra pack is a different quantization from the GGUF arms' `UD-Q4_K_XL` (6.21 average bits per
+expert weight against 16 in the BF16 original, per its model card), so these percentages are a whole-path comparison of two
+serving paths, not an engine-only one. Upstream's `docs/QWEN4_35B.md` §15 reports those percentages for `.strata` builds against its
+0.1.75.1 engine; the section does not state that run's `STRATA_HALO_Q4`/`_EXACT` environment, so the switch's own share is not
+established, and none of it is a claim against llama.cpp.
 
 **The Flash-Next pin stays on v0.2.15.** `strata` continues to build v0.2.15 (`c775728`), the engine halo serves, because the v0.2.29 tree moved its build (CMake project under `engine/`), vendored ggml and dropped the MMQ switches, so bumping it needs its own regression bench on the Flash-Next GGUF path — that row is the follow-up that would let the two trees collapse into one. Two related gaps: vision and server for Qwen4, and the repo's pinned llama.cpp (b12927), which refuses the Qwen4 file (`unknown pre-tokenizer type: 'qwen4'`) — the reason the bench's llama.cpp arm is a bench-only b13171 build; serving Qwen4 through the pinned llama.cpp would need a pin bump of its own.

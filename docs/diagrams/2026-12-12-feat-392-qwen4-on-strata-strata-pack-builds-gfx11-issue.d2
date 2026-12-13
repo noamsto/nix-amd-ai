@@ -1,0 +1,28 @@
+direction: down
+
+title: "Qwen4 verdict on gfx1151 before #392"
+
+verdict: "bench-logs/qwen4-35b-a3b-strata-2026-12-12/README.md\nverdict covers A1/A2 only" { class: accent }
+
+armA1: "A1 Strata GGUF path (measured)\nstrata engine, q4_lite geometry\ntrunk view + PLE + blk.40 MTP\nprefill 522 / 478, decode 47.9 / 45.8"
+
+armA2: "A2 llama.cpp b13171 Vulkan (measured)\nUD-Q4_K_XL shard 1 + MTP sidecar\nprefill 1131 / 1065, decode 59.3 / 74.2"
+
+armA3: "A3 Flash-Next on Strata v0.2.15\ncited, not re-measured" { class: info }
+
+missing: "MISSING ARM: .strata pack builds\nupstream section 15 measured its Halo gains here\nCompact / Balanced / Ultra, strata-q4-lite" { class: warn }
+
+verdict -> armA1
+verdict -> armA2
+verdict -> armA3
+verdict -> missing: "not measured" { class: warn }
+
+gaps: "GAPS" {
+  pkg: "pkgs/strata/qwen4.nix\nbuilds strata only -- no\nstrata-q4-lite target" { class: warn }
+  probe: "probe.py emits --pack --native\nand finds the engine by comm\nstrata / strata-host only" { class: warn }
+  preset: "run.sh has no preset for\na .strata build" { class: warn }
+}
+
+missing -> gaps.pkg: "needs a program"
+missing -> gaps.probe: "needs its own argv"
+missing -> gaps.preset: "needs a preset"

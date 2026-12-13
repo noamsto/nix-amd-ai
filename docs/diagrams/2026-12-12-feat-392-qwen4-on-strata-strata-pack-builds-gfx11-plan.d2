@@ -1,0 +1,27 @@
+direction: down
+
+title: "Qwen4 verdict on gfx1151 with #392"
+
+pkg: "NEW pkgs/strata/q4lite.nix\nengine/src/q4lite as its own CMake project\n-DQ4LITE_HIP=ON -DQ4LITE_HIP_ARCH=gfx1151\n-DSTRATA_ENABLE_HIP=ON STRATA_HALO_Q4_BUILD\noffer: .#strata-q4lite, bin/strata-q4-lite" { class: good }
+
+harness: "HARNESS (additive, keyed)" {
+  probe: "probe.py: --ple / --mtp-file / --engine-log\nENGINE_COMMS += strata-q4-lite\n--corpus-depth, decode200k, prefill128k"
+  preset: "run.sh: preset strata-q4lite\nSTRATA_Q4LITE_BIN/MODEL/PLE/MTP\nSTRATA_HALO_Q4=1 + _EXACT=1 in the preset" { class: good }
+}
+
+pack: "HF strata-engine/Qwen4-35B-A3B-Strata\nUltra.strata + PLE-Q4 + MTP sidecar\ndownloaded, bytes + sha256 per FILES\ntokenizer converted (extract_hf) for serve" { class: info }
+
+pkg -> harness
+pack -> harness: "argv of the download"
+
+rows: "ROWS (one session, lemond offline)" {
+  smoke: "q4lite-smoke @ 8192 ctx\nload, prefill, decode, engine stderr"
+  a4: "q4-A4-A / q4-A4-C\nprefill 4K/32K, decode 512/32K, replay\ncorrectness vs A2, footprint"
+  depth: "q4-A2D-* (llama.cpp)\n32K at -c 131072 vs 262144, 128K, 200K\n128K prefill, footprint" { class: info }
+}
+
+harness -> rows
+
+write: "README: A4 column, verdict rewrite\nA2-depth + context-size section\nHalogen/Gufo desk check, Reproduce\ndocs/strata.md, bench-logs index" { class: accent }
+
+rows -> write

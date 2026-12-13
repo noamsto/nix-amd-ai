@@ -16,7 +16,8 @@ Every engine gets identical text over /v1/completions (speed groups) and /v1/cha
 a unique nonce line plus a corpus slice. Strata has no /v1/completions and no ignore_eos: its speed
 groups go over /v1/chat/completions (the chat template wraps the prompt, so prompt_tokens includes
 template tokens) and ask for a long essay so generation reaches max_tokens. Groups (--do, comma
-list): prefill4k decode512 decode32k decode128k replay toolcall correctness concurrency vision tasks soak longsoak bigimage quirks.
+list): prefill4k prefill128k decode512 decode32k decode128k decode200k replay toolcall correctness concurrency vision tasks soak longsoak bigimage quirks.
+prefill128k is one ~128K prompt through the same path as prefill4k (prefill rate at depth, no decode).
 vision (strata only, needs --vision-bin and --mmproj) sends a generated red|blue PNG and passes iff
 the answer names both colours.
 tasks (the 16-task agent/code/long-context quality set of ../qwen38-flash-next-iq3-quality-2026-10-06/tasks.py; --quick runs one task per category).
@@ -40,6 +41,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import signal
 import socket
 import statistics
@@ -61,7 +63,7 @@ spec = importlib.util.spec_from_file_location(
     "grid", os.path.join(HERE, "..", "qwen38-flash-next-mtp-tuning-2026-10-04", "grid.py"))
 grid = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(grid)
-grid.WATCHED.update({"gufo", "strata", "strata-host"})
+grid.WATCHED.update({"gufo", "strata", "strata-host", "strata-q4-lite"})
 grid.WATCHED.add("llama-perplexity")  # comm is truncated to 15 chars; preflight_busy matches argv[0]'s basename
 
 DEFER = None
@@ -75,10 +77,11 @@ def _on_signal(sig, _frame):
     else:
         sys.exit(143)
 
-GROUPS = ["firsttoken", "toolcall", "prefill4k", "decode512", "decode32k", "decode128k", "replay", "correctness", "concurrency", "vision", "tasks",
+GROUPS = ["firsttoken", "toolcall", "prefill4k", "decode512", "decode32k", "decode128k", "decode200k", "prefill128k",
+          "replay", "correctness", "concurrency", "vision", "tasks",
           "soak", "longsoak", "bigimage", "quirks", "depth", "twosession"]
-SLICE_TOKENS = (512, 4096, 32768, 130000)
-DECODE_SLICE = {"decode512": "512", "decode32k": "32768", "decode128k": "130000"}
+SLICE_TOKENS = (512, 4096, 32768, 130000, 200000)
+DECODE_SLICE = {"decode512": "512", "decode32k": "32768", "decode128k": "130000", "decode200k": "200000"}
 CONC_OFFSETS = (40000, 60000, 80000, 100000)
 GEN = 128
 REPLAY_GEN = 300
@@ -427,6 +430,11 @@ def g_prefill4k(e, c, quick):
     return speed_fields(rs)
 
 
+def g_prefill128k(e, c):
+    # One ~128K prompt: the prefill rate at depth without paying for three runs.
+    return speed_fields([stream_complete(e, c["slices"]["130000"], 1, 0.0, 0)])
+
+
 def g_decode(e, c, quick, group):
     text = c["slices"][DECODE_SLICE[group]]
     seeds = (1,) if quick else (1, 2, 3)
@@ -646,14 +654,24 @@ STRATA_READY_S = 1800  # loading the pack (and the vision encoder) takes minutes
 
 def strata_config(a, tmp):
     vision = bool(a.vision_bin and a.mmproj)
-    args = ["--pack", a.pack, "--native", a.target] + (["--mtp", a.mtp_rt] if a.mtp_rt else []) \
-        + ["--max-context", str(a.ctx)] + (["--vision"] if vision else []) + shlex.split(a.extra)
+    ple, mtp_file = getattr(a, "ple", None), getattr(a, "mtp_file", None)
+    if getattr(a, "model_form", "gguf") == "pack":  # a .strata file: the engine reads model, PLE table and drafter as files
+        args = ["--model", a.target] + (["--ple-gguf", ple] if ple else []) \
+            + (["--mtp", mtp_file] if mtp_file else []) + ["--max-context", str(a.ctx)]
+    else:
+        args = ["--pack", a.pack, "--native", a.target] + (["--mtp", a.mtp_rt] if a.mtp_rt else []) \
+            + ["--max-context", str(a.ctx)]
+    args += (["--vision"] if vision else []) + shlex.split(a.extra)
     cfg = {"exe": a.engine_bin, "args": args, "cwd": a.repo, "tokenizer": os.path.join(a.pack, "tokenizer"),
            "model_name": "strata", "backend": "hip", "env": dict(kv.split("=", 1) for kv in a.env),
            "lib_dirs": a.lib_dir, "log": os.path.join(tmp, "engine.log"), "host": "127.0.0.1"}
     if vision:
         cfg["vision"] = {"exe": a.vision_bin, "mmproj": a.mmproj, "model": a.target, "max_tokens": a.vision_max_tokens}
     return cfg
+
+
+# The engine renames its process; the .strata build is a different binary with its own comm.
+ENGINE_COMMS = ("strata", "strata-host", "strata-q4-lite")
 
 
 def find_engine(root, proc, timeout=30):
@@ -668,7 +686,7 @@ def find_engine(root, proc, timeout=30):
         todo = [root]
         while todo:
             for pid, comm in children.get(todo.pop(), []):
-                if comm in ("strata", "strata-host"):  # newer engines rename their process
+                if comm in ENGINE_COMMS:  # newer engines rename their process
                     return pid
                 todo.append(pid)
         if proc.poll() is not None or time.time() > deadline:
@@ -764,9 +782,16 @@ def strata_server(a, log):
             DEFER = got = []
             try:
                 stop_group(proc)
+                engine_log = getattr(a, "engine_log", None)
+                if engine_log:  # the copy must never fail the row, but a lost log is not silent
+                    try:
+                        shutil.copyfile(os.path.join(tmp, "engine.log"), engine_log)
+                    except (OSError, shutil.Error) as exc:
+                        print(f"warning: engine log not copied to {engine_log}: {exc}", file=sys.stderr, flush=True)
                 if a.evict_after:
                     a.cached_kb_before_evict = meminfo_kb("Cached")
-                    evict_files([os.path.realpath(p) for p in gguf_shards(a.target)])
+                    evict_files([os.path.realpath(p) for p in gguf_shards(a.target)]
+                                + [os.path.realpath(p) for p in (getattr(a, "ple", None), getattr(a, "mtp_file", None)) if p])
                     a.cached_kb_after_evict = meminfo_kb("Cached")
             finally:
                 DEFER = None
@@ -872,6 +897,8 @@ def run_row(a, log):
             row["toolcall"] = g_toolcall(e, cache, a.quick)
         if "prefill4k" in do:
             row["prefill4k"] = g_prefill4k(e, cache, a.quick)
+        if "prefill128k" in do:
+            row["prefill128k"] = g_prefill128k(e, cache)
         for group in DECODE_SLICE:
             if group in do:
                 row[group] = g_decode(e, cache, a.quick, group)
@@ -919,6 +946,12 @@ def run_row(a, log):
 
 
 def strata_build(a):
+    if os.path.basename(a.engine_bin).startswith("strata-q4-lite"):  # a hand-built binary has no repo version
+        try:
+            r = subprocess.run([a.engine_bin, "--version"], capture_output=True, text=True, timeout=30)
+        except (subprocess.SubprocessError, OSError):
+            return os.path.realpath(a.engine_bin)
+        return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else os.path.realpath(a.engine_bin)
     r = subprocess.run(["git", "-C", a.repo, "rev-parse", "HEAD"], capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else os.path.realpath(a.engine_bin)  # a store path names the version
 
@@ -969,8 +1002,12 @@ def build_replay(port, root, rev):
 
 
 def build_cache(a, port):
-    ids, files, sha = grid.build_corpus(port, a.corpus_root, max(SLICE_TOKENS), a.corpus_rev)
-    slices = {str(n): detok(port, ids[:n]) for n in SLICE_TOKENS}
+    depth = getattr(a, "corpus_depth", None) or 130000
+    if depth < max(CONC_OFFSETS) + 512:
+        raise grid.RowError(f"--corpus-depth {depth} is below the concurrency slices (need {max(CONC_OFFSETS) + 512})")
+    ids, files, sha = grid.build_corpus(port, a.corpus_root, depth, a.corpus_rev)
+    # A corpus shorter than a slice has no such slice; a group that needs it fails the row.
+    slices = {str(n): detok(port, ids[:n]) for n in SLICE_TOKENS if n <= len(ids)}
     conc = [detok(port, ids[o:o + 512]) for o in CONC_OFFSETS]
     replay, replay_tokens = build_replay(port, a.corpus_root, a.corpus_rev)
     return {"corpus_rev": a.corpus_rev, "corpus_sha256": sha, "corpus_files": files, "slices": slices,
@@ -1061,7 +1098,7 @@ def run_exec(a, log):
             # a child that set up its own process group (kl_strata's engine) outlives a SIGKILLed parent for a moment:
             # lemond must not reload over it
             waited = False
-            while any(_comm(pid) in ("strata", "strata-host") for pid in map(int, filter(str.isdigit, os.listdir("/proc")))):
+            while any(_comm(pid) in ENGINE_COMMS for pid in map(int, filter(str.isdigit, os.listdir("/proc")))):
                 if not waited:
                     print("waiting for a strata engine process to exit before returning", file=sys.stderr, flush=True)
                     waited = True
@@ -1192,6 +1229,8 @@ def main():
     p.add_argument("--max-load-wait", type=int, default=1800)
 
     p = sub.add_parser("corpus")
+    p.add_argument("--corpus-depth", type=int, default=130000,
+                   help="corpus tokens to build (default 130000; 200000 builds the 200K slice)")
     p.add_argument("--server", required=True)
     p.add_argument("--target", required=True)
     p.add_argument("--cache", required=True)
@@ -1229,6 +1268,11 @@ def main():
             p.add_argument("--engine-bin", required=True, help="the strata engine binary")
             p.add_argument("--pack", required=True, help="model pack directory (holds tokenizer/)")
             p.add_argument("--mtp-rt", help="MTP runtime directory; adds --mtp DIR to the engine arguments")
+            p.add_argument("--ple", help="the .strata build's PLE table file")
+            p.add_argument("--mtp-file", help="the .strata build's drafter file")
+            p.add_argument("--model-form", choices=("gguf", "pack"), default="gguf",
+                           help="the engine's input form: gguf (pack + trunk view + --native) or pack (a .strata file, --model)")
+            p.add_argument("--engine-log", help="copy the engine's stderr log to this path")
             p.add_argument("--lib-dir", action="append", default=[], metavar="DIR",
                            help="LD_LIBRARY_PATH entry for the engine, repeatable")
             p.add_argument("--vision-bin", help="strata-vision binary; with --mmproj turns images on")
@@ -1284,6 +1328,8 @@ def main():
     if a.cmd == "strata":
         if bool(a.vision_bin) != bool(a.mmproj):
             ap.error("--vision-bin and --mmproj go together")
+        if a.model_form == "pack" and not a.ple:
+            ap.error("--model-form pack needs --ple (the .strata build reads a PLE table file)")
         if "vision" in a.do.split(",") and not a.vision_bin:
             ap.error("the vision group needs --vision-bin and --mmproj")
         if "concurrency" in a.do.split(","):

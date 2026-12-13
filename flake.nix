@@ -269,6 +269,7 @@
             strata = pinned.callPackage ./pkgs/strata {};
             # The Qwen4 engine program from the v0.2.29 tree; engine only, no lemond wiring.
             strata-qwen4 = pinned.callPackage ./pkgs/strata/qwen4.nix {};
+            strata-q4lite = pinned.callPackage ./pkgs/strata/q4lite.nix {};
             lemonade = pinned.callPackage ./pkgs/lemonade {
               inherit fastflowlm llama-cpp-cpu llama-cpp-vulkan llama-cpp-rocm;
               inherit whisper-cpp-vulkan stable-diffusion-cpp-rocm stable-diffusion-cpp-vulkan;
@@ -401,6 +402,7 @@
           strata = pkgs.callPackage ./pkgs/strata {};
           # The Qwen4 engine program from the v0.2.29 tree; engine only, no lemond wiring.
           strata-qwen4 = pkgs.callPackage ./pkgs/strata/qwen4.nix {};
+          strata-q4lite = pkgs.callPackage ./pkgs/strata/q4lite.nix {};
           lemond-unit = lemondUnit;
           ds4-server-unit = ds4ServerUnit;
         };
