@@ -27,9 +27,11 @@ update_unstable_date() {
 update_hash() {
   local pkg="$1"
   echo "  Prefetching hash for $pkg..."
-  local new_hash
-  new_hash=$(nix build ".#$pkg" 2>&1 | grep -oP 'got:\s+\K\S+' || true)
+  local out new_hash
+  out=$(nix build ".#$pkg" 2>&1 || true)
+  new_hash=$(grep -oP 'got:\s+\K\S+' <<<"$out" || true)
   if [ -z "$new_hash" ]; then
+    tail -n 30 <<<"$out" >&2
     echo "ERROR: could not auto-prefetch hash for $pkg" >&2
     exit 1
   fi
@@ -44,9 +46,11 @@ update_dep_hash() {
   local attr="$1" file="$2" field="$3"
   echo "  Prefetching $field for $attr..."
   sed -i "s|$field = \"[^\"]*\"|$field = \"\"|" "$file"
-  local new_hash
-  new_hash=$(nix build ".#$attr" 2>&1 | grep -oP 'got:\s+\K\S+' || true)
+  local out new_hash
+  out=$(nix build ".#$attr" 2>&1 || true)
+  new_hash=$(grep -oP 'got:\s+\K\S+' <<<"$out" || true)
   if [ -z "$new_hash" ]; then
+    tail -n 30 <<<"$out" >&2
     echo "ERROR: could not auto-prefetch $field for $attr" >&2
     exit 1
   fi
