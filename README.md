@@ -1,5 +1,8 @@
 # nix-amd-ai
 
+> [!IMPORTANT]
+> **Looking for a new maintainer:** I'm stepping back from nix-amd-ai and am looking for someone to take it over. Replies are welcome until December 18, 2026; if nobody takes it, the repository will be archived on December 19. Details and how to reply: [NixOS Discourse post](https://discourse.nixos.org/t/nix-amd-ai-is-looking-for-a-new-maintainer-amd-npu-gpu-ai-inference-on-nixos/81794).
+
 AMD AI inference stack for NixOS — packages XRT, XDNA driver plugin, FastFlowLM, and Lemonade with a NixOS module for NPU + ROCm GPU support.
 
 On Apple Silicon (`aarch64-darwin`) the same flake also serves the cross-platform Lemonade server (llama.cpp Metal backend) via a nix-darwin module — see [macOS (nix-darwin)](#macos-nix-darwin). The AMD/NPU/ROCm stack is Linux-only.
@@ -11,16 +14,16 @@ On Apple Silicon (`aarch64-darwin`) the same flake also serves the cross-platfor
 | `xrt` | Xilinx Runtime for AMD NPU | Built from [Xilinx/XRT](https://github.com/Xilinx/XRT) |
 | `xrt-plugin-amdxdna` | XDNA userspace driver plugin | Built from [amd/xdna-driver](https://github.com/amd/xdna-driver) branch `1.9` |
 | `xrt-combined` | `xrt` with `xrt-plugin-amdxdna` next to its libraries, which is where XRT looks for the plugin; `fastflowlm` and `openflowlm` link against it, so they find the NPU on their own | `symlinkJoin` of the two |
-| `fastflowlm` | NPU-optimized LLM runtime | Built from [FastFlowLM](https://github.com/FastFlowLM/FastFlowLM) |
+| `fastflowlm` | NPU-optimized LLM runtime | Built from [ROCm/FastFlowLM](https://github.com/ROCm/FastFlowLM) |
 | `openflowlm` | [OpenFlowLM-Next](https://github.com/Atomic-Germ/OpenFlowLM-Next) (`oflm`), the open-kernel fork of FastFlowLM; its open NPU kernels are built from source in the Nix sandbox | Built from [Atomic-Germ/OpenFlowLM-Next](https://github.com/Atomic-Germ/OpenFlowLM-Next) at a pinned commit (no releases yet) |
 | `mlir-aie` | MLIR-based AI Engine compiler toolchain (`aiecc`, `aie-opt`, `aie-translate`, `bootgen`) | Built from the [Xilinx/mlir-aie](https://github.com/Xilinx/mlir-aie) 1.4.2 wheel |
 | `llvm-aie` | Peano AI Engine LLVM/Clang backend (`clang`, `lld`, `llc`) | Built from a [Xilinx/llvm-aie](https://github.com/Xilinx/llvm-aie) nightly wheel |
 | `lemonade` | OpenAI-compatible local AI server (`lemond` + CLI + web UI + Tauri desktop app) | Built from [lemonade-sdk/lemonade](https://github.com/lemonade-sdk/lemonade) |
 | `lemonade-headless` | `lemonade` without the Tauri desktop shell — what `lemonade.desktopApp.enable = false` selects, cached so headless hosts substitute it | `lemonade.override { withDesktopApp = false; }` |
-| `llama-cpp` | CPU llama.cpp backend, pinned to upstream b12927 | Built from [ggerganov/llama.cpp](https://github.com/ggerganov/llama.cpp) |
-| `llama-cpp-rocm` | ROCm-accelerated llama.cpp backend | Built from [ggerganov/llama.cpp](https://github.com/ggerganov/llama.cpp) |
+| `llama-cpp` | CPU llama.cpp backend, pinned to upstream b12927 | Built from [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) |
+| `llama-cpp-rocm` | ROCm-accelerated llama.cpp backend | Built from [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) |
 | `llama-cpp-rocm-gsqhalo` | `llama-cpp-rocm` built from the GSQHalo.cpp fork, opt-in via `llamaCppRocmPackage` | Built from [Aristo94/GSQHalo.cpp](https://github.com/Aristo94/GSQHalo.cpp) |
-| `llama-cpp-vulkan` | Vulkan-accelerated llama.cpp backend, wrapped to use its own RADV driver ([#215](https://github.com/noamsto/nix-amd-ai/issues/215)); `.unwrapped` is the plain build | Built from [ggerganov/llama.cpp](https://github.com/ggerganov/llama.cpp) |
+| `llama-cpp-vulkan` | Vulkan-accelerated llama.cpp backend, wrapped to use its own RADV driver ([#215](https://github.com/noamsto/nix-amd-ai/issues/215)); `.unwrapped` is the plain build | Built from [ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp) |
 | `llama-cpp-vulkan-unsloth` | `llama-cpp-vulkan` built from the Unsloth llama.cpp fork (`6bd1192`), opt-in via `llamaCppVulkanPackage` | Built from [unslothai/llama.cpp](https://github.com/unslothai/llama.cpp) |
 | `whisper-cpp-vulkan` | Vulkan-accelerated whisper.cpp backend, wrapped to use its own RADV driver ([#215](https://github.com/noamsto/nix-amd-ai/issues/215)); `.unwrapped` is the plain build | `pkgs.whisper-cpp.override { vulkanSupport = true; }` |
 | `stable-diffusion-cpp-rocm` | ROCm-accelerated stable-diffusion.cpp backend | `pkgs.stable-diffusion-cpp.override { rocmSupport = true; }` |
@@ -467,9 +470,9 @@ hardware.amd-npu.fastflowlm.package = pkgs.openflowlm;
 
 plus `"openflowlm"` in the unfree predicate (see [Usage](#usage)). Lemonade drives `oflm` through its `flm` recipe exactly as it drives `flm` itself; models still show as `*-FLM`.
 
-Upstream has no tags or releases, so the package pins `main` at `3621edf` (2026-10-03). It is pre-alpha: `oflm version` reports `0.1.0`, and upstream says anything may change before a 1.0.
+Upstream has no releases (its only tag is a prerelease on a branch the pin does not descend from), so the package pins `main` at `9b1409d` (2026-11-13). It is pre-alpha: `oflm version` reports `0.1.0`, and upstream says anything may change before a 1.0.
 
-**What is open and what is not.** The package builds OFLM's open kernel sets from source in the Nix sandbox with this flake's `mlir-aie` 1.4.2 and `llvm-aie` Peano (upstream's pinned pair), no NPU needed: the dense/MoE sets for 11 models (12 recipe specs) and the 5 BERT embedding design sets ([Atomic-Germ/OpenFlowLM-Next#126](https://github.com/Atomic-Germ/OpenFlowLM-Next/pull/126) made the BERT export device-free upstream, so the package carries no patch for it). Every other model, including `llama3.2:1b`, still runs on FastFlowLM's closed engine libraries and kernels, which OFLM's tree ships alongside its own — that is why `pkgs.openflowlm` is unfree. Each kernel set is its own derivation (`openflowlm.kernels.passthru.sets`), built as a per-set CI matrix and cached in this flake's Cachix.
+**What is open and what is not.** The package builds OFLM's open kernel sets from source in the Nix sandbox with this flake's `mlir-aie` 1.4.2 and `llvm-aie` Peano (upstream's pinned pair), no NPU needed: the dense/MoE sets for the 30 recipe specs listed in `pkgs/openflowlm/kernel-sets.json` and the 5 BERT embedding design sets ([Atomic-Germ/OpenFlowLM-Next#126](https://github.com/Atomic-Germ/OpenFlowLM-Next/pull/126) made the BERT export device-free upstream, so the package carries no patch for it). Every other model, including `llama3.2:1b`, still runs on FastFlowLM's closed engine libraries and kernels, which OFLM's tree ships alongside its own — that is why `pkgs.openflowlm` is unfree. Each kernel set is its own derivation (`openflowlm.kernels.passthru.sets`), built as a per-set CI matrix and cached in this flake's Cachix.
 
 **Shared model store caveat.** With no `~/.config/oflm` and no
 `OFLM_MODEL_PATH`, `oflm` falls back to FastFlowLM's `~/.config/flm` store, so FLM models it recognizes are reused without re-downloading. But OFLM treats a file whose size differs from its own manifest as missing and re-pulls it in place: on halo, FLM's `Qwen3.6-35B-A3B-NPU2/model.q4nx` (21.0 GB) differs from OFLM's manifest (23.2 GB), so pulling that model through lemonade would overwrite FLM's copy. To keep the stores separate, point `oflm` at its own directory the way lemonade itself understands, by setting `FLM_MODEL_PATH` (the name `oflm` also honours, as a legacy alias for `OFLM_MODEL_PATH`) for both `lemond` and your shell:
@@ -600,5 +603,5 @@ Tracked upstream as [lemonade-sdk/lemonade#1364](https://github.com/lemonade-sdk
 
 ## CI
 
-- **Build**: On every push to `main` and every pull request, CI builds and caches the core packages (lemonade, the NPU stack, `ds4`, the ROCm backends) and the flake checks; every other package, including `strata` and `vllm-rocm`, is only evaluated, so enabling those compiles them locally
-- **Update**: Weekly check for upstream releases, auto-creates PR with version bumps
+- **Build**: On every push to `main` and every pull request, CI builds and caches the core packages (lemonade and `lemonade-headless`, the NPU stack including `openflowlm` and its kernel sets, `ds4`, the ROCm backends including `llama-cpp-rocm-gsqhalo`, and `llama-cpp-vulkan-unsloth`) and the flake checks, which also build the Vulkan backends; a macOS job builds the Metal `lemonade` and `benchmark` and runs `nix flake check`. Every other package, including `strata` and `vllm-rocm`, is only evaluated, so enabling those compiles them locally. A push to `main` that changes `flake.nix`, `flake.lock` or `pkgs/` is tagged as a dated release
+- **Update**: Weekly (Mondays, 06:00 UTC) check for upstream releases; opens a PR with version bumps and requests auto-merge when `nix flake check` and the package builds pass and nothing needs a hand edit (gaia, xdna-driver rev drift). A newer Strata release, a FastFlowLM version that differs from Lemonade's pin, a llama.cpp build behind Lemonade's, and a new xdna-driver release branch are reported as issues, not PRs
