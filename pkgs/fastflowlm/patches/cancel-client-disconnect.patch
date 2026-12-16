@@ -1,129 +1,55 @@
 diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 --- a/src/server/rest_handler.cpp
 +++ b/src/server/rest_handler.cpp
-@@ -1147,6 +1147,7 @@ void RestHandler::handle_generate(const json& request,
-         header_print("FLM", "Start generating...");
-         
-         if (stream) {
-+            cancellation_token->reset();
-             // Streaming response using streaming_ostream
-             auto total_start_time = time_utils::now();
-             streaming_ostream ostream(model, send_streaming_response, false);
-@@ -1154,6 +1155,14 @@ void RestHandler::handle_generate(const json& request,
+@@ -1320,6 +1320,14 @@ void RestHandler::handle_generate(const json& request,
              try {
                  bool success = auto_chat_engine->insert(meta_info, uniformed_input, [&] { return cancellation_token && cancellation_token->cancelled(); });
                  if (!success){
-+                    if (meta_info.stop_reason == CANCEL_DETECTED || cancellation_token->cancelled()) {
++                    if (meta_info.stop_reason == CANCEL_DETECTED || (cancellation_token && cancellation_token->cancelled())) {
 +                        meta_info.stop_reason = CANCEL_DETECTED;
 +                        header_print("❌ ", "Prefill Cancelled!");
-+                        auto history = this->auto_chat_engine->get_history();
++                        auto history = auto_chat_engine->get_history();
 +                        ostream.finalize_generate(meta_info, history.second);
-+                        this->auto_chat_engine->clear_context();
++                        auto_chat_engine->clear_context();
 +                        return;
 +                    }
                      json error_response = {{"error", "Max length reached"}};
+                     close_after_reply(cancellation_token);  // a 200 the error extractor does not recognize
                      send_response(error_response);
-                     this->auto_chat_engine->clear_context();
-@@ -1171,6 +1180,9 @@ void RestHandler::handle_generate(const json& request,
-                 this->auto_chat_engine->clear_context();
-                 return;
-             }
-+            if (meta_info.stop_reason == CANCEL_DETECTED) {
-+                header_print("❌ ", "Generation Cancelled!");
-+            }
-             auto total_end_time = time_utils::now();
-             auto history = this->auto_chat_engine->get_history();
-             // std::cout << "history: " << history.first << std::endl;
-@@ -1186,6 +1198,13 @@ void RestHandler::handle_generate(const json& request,
+@@ -1356,6 +1364,13 @@ void RestHandler::handle_generate(const json& request,
              try {
                  bool success = auto_chat_engine->insert(meta_info, uniformed_input, [&] { return cancellation_token && cancellation_token->cancelled(); });
                  if (!success){
-+                    if (meta_info.stop_reason == CANCEL_DETECTED || cancellation_token->cancelled()) {
++                    if (meta_info.stop_reason == CANCEL_DETECTED || (cancellation_token && cancellation_token->cancelled())) {
 +                        meta_info.stop_reason = CANCEL_DETECTED;
 +                        header_print("❌ ", "Prefill Cancelled!");
 +                        send_response(json::object());
-+                        this->auto_chat_engine->clear_context();
++                        auto_chat_engine->clear_context();
 +                        return;
 +                    }
                      json error_response = {{"error", "Max length reached"}};
+                     close_after_reply(cancellation_token);  // a 200 the error extractor does not recognize
                      send_response(error_response);
-                     this->auto_chat_engine->clear_context();
-@@ -1203,6 +1222,9 @@ void RestHandler::handle_generate(const json& request,
-                 this->auto_chat_engine->clear_context();
-                 return;
-             }
-+            if (meta_info.stop_reason == CANCEL_DETECTED) {
-+                header_print("❌ ", "Generation Cancelled!");
-+            }
-             std::string response_text = ss.str();
-             auto history = this->auto_chat_engine->get_history();
-             json response = {
-@@ -1271,6 +1293,7 @@ void RestHandler::handle_chat(const json& request,
-         meta_info.min_tokens = value_or(request, "min_tokens", 0);
-         header_print("FLM", "Start generating...");
-         if (stream) {
-+            cancellation_token->reset();
-             // Streaming response using streaming_ostream
-             auto total_start_time = time_utils::now();
-             streaming_ostream ostream(model, send_streaming_response, true);  // true for chat format
-@@ -1278,6 +1301,13 @@ void RestHandler::handle_chat(const json& request,
+@@ -1468,6 +1483,13 @@ void RestHandler::handle_chat(const json& request,
              try {
                  bool success = auto_chat_engine->insert(meta_info, uniformed_input, [&] { return cancellation_token && cancellation_token->cancelled(); });
                  if (!success){
-+                    if (meta_info.stop_reason == CANCEL_DETECTED || cancellation_token->cancelled()) {
++                    if (meta_info.stop_reason == CANCEL_DETECTED || (cancellation_token && cancellation_token->cancelled())) {
 +                        meta_info.stop_reason = CANCEL_DETECTED;
 +                        header_print("❌ ", "Prefill Cancelled!");
 +                        ostream.finalize_chat(meta_info);
-+                        this->auto_chat_engine->clear_context();
++                        auto_chat_engine->clear_context();
 +                        return;
 +                    }
                      json error_response = {{"error", "Max length reached"}};
+                     close_after_reply(cancellation_token);  // a 200 the error extractor does not recognize
                      send_response(error_response);
-                     this->auto_chat_engine->clear_context();
-@@ -1296,6 +1326,9 @@ void RestHandler::handle_chat(const json& request,
-                 this->auto_chat_engine->clear_context();
-                 return;
-             }
-+            if (meta_info.stop_reason == CANCEL_DETECTED) {
-+                header_print("❌ ", "Generation Cancelled!");
-+            }
-             auto total_end_time = time_utils::now();
-             meta_info.total_duration = (uint64_t)time_utils::duration_ns(total_start_time, total_end_time).first;
-             
-@@ -2212,6 +2245,7 @@ void RestHandler::handle_openai_completion(const json& request,
-         header_print("FLM", "Start generating...");
- 
-         if (stream) {
-+            cancellation_token->reset();
-             // Create a wrapper callback that passes the pre-formatted SSE string directly
-             bool stream_started = false;
-             auto openai_stream_callback = [&send_streaming_response, &stream_started](const std::string& data, bool is_final) {
-@@ -2261,6 +2295,9 @@ void RestHandler::handle_openai_completion(const json& request,
-                 this->auto_chat_engine->clear_context();
-                 return;
-             }
-+            if (meta_info.stop_reason == CANCEL_DETECTED) {
-+                header_print("❌ ", "Generation Cancelled!");
-+            }
-             try {
-                 ostream.finalize(meta_info);
-             } catch (const std::exception& e) {
-@@ -2280,7 +2317,7 @@ void RestHandler::handle_openai_completion(const json& request,
+@@ -4131,7 +4153,7 @@ void RestHandler::handle_openai_completion(const json& request,
                  if (!success) {
                      if (meta_info.stop_reason == CANCEL_DETECTED || (cancellation_token && cancellation_token->cancelled())) {
                          header_print("❌ ", "Prefill Cancelled!");
 -                        send_response(json());
 +                        send_response(json::object());
-                         this->auto_chat_engine->clear_context();
+                         auto_chat_engine->clear_context();
                          return;
                      }
-@@ -2300,6 +2337,9 @@ void RestHandler::handle_openai_completion(const json& request,
-                 this->auto_chat_engine->clear_context();
-                 return;
-             }
-+            if (meta_info.stop_reason == CANCEL_DETECTED) {
-+                header_print("❌ ", "Generation Cancelled!");
-+            }
-             std::string response_text = ss.str();
-             auto history = this->auto_chat_engine->get_history();
- 

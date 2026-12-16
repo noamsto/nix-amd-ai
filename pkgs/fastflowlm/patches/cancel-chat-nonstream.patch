@@ -1,8 +1,8 @@
 diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 --- a/src/server/rest_handler.cpp
 +++ b/src/server/rest_handler.cpp
-@@ -1406,6 +1406,17 @@ void RestHandler::handle_chat(const json& request,
-                 this->auto_chat_engine->clear_context();
+@@ -1537,6 +1537,14 @@ void RestHandler::handle_chat(const json& request,
+                 auto_chat_engine->clear_context();
                  return;
              }
 +            if (response_text.empty() && meta_info.generated_tokens == 0 &&
@@ -10,11 +10,8 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 +                meta_info.stop_reason = CANCEL_DETECTED;
 +                header_print("❌ ", "Prefill Cancelled!");
 +                send_response(json::object());
-+                this->auto_chat_engine->clear_context();
++                auto_chat_engine->clear_context();
 +                return;
-+            }
-+            if (meta_info.stop_reason == CANCEL_DETECTED) {
-+                header_print("❌ ", "Generation Cancelled!");
 +            }
              // A character the generation stopped partway through can never be finished
              response_text = sanitize_utf8(response_text);

@@ -1,7 +1,7 @@
 diff --git a/src/common/AutoDecisionModel/auto_decision_model.cpp b/src/common/AutoDecisionModel/auto_decision_model.cpp
 --- a/src/common/AutoDecisionModel/auto_decision_model.cpp
 +++ b/src/common/AutoDecisionModel/auto_decision_model.cpp
-@@ -478,8 +478,10 @@ DecisionReply AutoDecisionModel::system_one(const std::string& raw_body) {
+@@ -371,8 +371,10 @@ DecisionReply AutoDecisionModel::system_one(const std::string& raw_body) {
      try {
          body = flm::d3::parse_json(raw_body);
      } catch (const flm::d3::JsonError& e) {
@@ -13,6 +13,21 @@ diff --git a/src/common/AutoDecisionModel/auto_decision_model.cpp b/src/common/A
          return reply;
      }
      // assets and box / track questions: the composed path (upstream _system_one's dispatch)
+diff --git a/src/common/AutoDecisionModel/d1_decision_model.cpp b/src/common/AutoDecisionModel/d1_decision_model.cpp
+--- a/src/common/AutoDecisionModel/d1_decision_model.cpp
++++ b/src/common/AutoDecisionModel/d1_decision_model.cpp
+@@ -473,8 +473,10 @@ DecisionReply D1DecisionModel::system_one(const std::string& raw_body) {
+     try {
+         body = flm::d3::parse_json(raw_body);
+     } catch (const flm::d3::JsonError& e) {
++        // e.what() quotes the body's own bytes and positions, so it goes to the log, not the reply
++        header_print("ERROR", "System One body is not JSON: " << e.what());
+         reply.status = 422;
+-        reply.body = {{"detail", std::string("could not read the body as JSON (") + e.what() + ")"}};
++        reply.body = {{"detail", "could not read the body as JSON"}};
+         return reply;
+     }
+     try {
 diff --git a/src/common/AutoModel/modeling_llama3.cpp b/src/common/AutoModel/modeling_llama3.cpp
 --- a/src/common/AutoModel/modeling_llama3.cpp
 +++ b/src/common/AutoModel/modeling_llama3.cpp
@@ -58,13 +73,13 @@ diff --git a/src/common/AutoModel/modeling_qwen2vl.cpp b/src/common/AutoModel/mo
          header_print_r("ERROR", std::string("Exception during chat template application: ") + e.what());
 -        meta_info.error_message = std::string("Applying the chat template failed: ") + e.what();
 +        meta_info.error_message = "Applying the chat template failed (see server log)";
+         meta_info.error_code = 500;
          return false;
      }
-     std::vector<int> tokens_init = this->tokenizer->encode(templated_text);
 diff --git a/src/server/embedding_handler.cpp b/src/server/embedding_handler.cpp
 --- a/src/server/embedding_handler.cpp
 +++ b/src/server/embedding_handler.cpp
-@@ -98,10 +98,16 @@ void RestHandler::handle_embeddings(const json& request,
+@@ -205,10 +205,16 @@ void RestHandler::handle_embeddings(const json& request,
                                        {"type", "request_cancelled"}, {"code", 499}}}});
              return;
          }
@@ -85,77 +100,44 @@ diff --git a/src/server/embedding_handler.cpp b/src/server/embedding_handler.cpp
                                    {"code", code}}}});
      }
  }
+diff --git a/src/server/error_model.hpp b/src/server/error_model.hpp
+--- a/src/server/error_model.hpp
++++ b/src/server/error_model.hpp
+@@ -175,6 +175,18 @@ inline ErrorValue exception_error(const std::exception& e, Stage stage = Stage::
+     return ErrorValue{500, "server_error", e.what()};
+ }
+ 
++/// exception_error() with a message that is safe to send to a client. e.what() of a JSON access
++/// error quotes the request's own bytes and nlohmann's internals, and of anything else it is a
++/// server detail, so the reply carries a fixed message and the caller logs e.what(). Only a
++/// std::invalid_argument keeps its text: engines and handlers throw it with a message written for
++/// the client (an unknown model, a bad dimension).
++inline ErrorValue public_exception_error(const std::exception& e, Stage stage = Stage::Request) {
++    auto err = exception_error(e, stage);
++    if (err.status == 400 && dynamic_cast<const std::invalid_argument*>(&e)) return err;
++    err.message = err.status == 400 ? "Invalid request" : "Internal error";
++    return err;
++}
++
+ /// Resolve a non-cancelled prefill failure (chat_meta_info_t::error_code defaults to 0):
+ /// explicit >= 400 wins; unspecified with empty message is 500; unspecified with message is 400.
+ inline ErrorValue prefill_error(int error_code, const std::string& error_message) {
 diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 --- a/src/server/rest_handler.cpp
 +++ b/src/server/rest_handler.cpp
-@@ -47,10 +47,19 @@ chat_error model_error(const ModelRequestError& error) {
- }
- 
- /// \brief An exception on a chat route: the model's own error, or an internal one
--chat_error exception_error(const std::exception& error) {
-+/// \note e.what() can quote the request's own bytes and nlohmann's type-system internals, so
-+///       it goes to the server log, never into the body. request_fault marks a catch around
-+///       prompt processing (insert()), where a chat template rejecting the conversation throws
-+///       a plain std::runtime_error; elsewhere a json::exception means a request field had a
-+///       shape a handler didn't expect.
-+chat_error exception_error(const std::exception& error, bool request_fault = false,
-+                           const char* where = "Chat turn failed") {
-+    header_print("ERROR", std::string(where) + ": " + error.what());
+@@ -96,7 +96,10 @@ chat_error model_error(const ModelRequestError& error) {
+ chat_error staged_exception_error(const std::exception& error, flm::error_model::Stage stage) {
      if (const auto* request_error = dynamic_cast<const ModelRequestError*>(&error))
          return model_error(*request_error);
--    return {500, "server_error", error.what(), std::string(), std::nullopt};
-+    if (request_fault || dynamic_cast<const json::exception*>(&error))
-+        return {400, "invalid_request_error", "Invalid request", std::string(), std::nullopt};
-+    return {500, "server_error", "Internal error", std::string(), std::nullopt};
+-    const auto ev = flm::error_model::exception_error(error, stage);
++    // e.what() can quote the request's own bytes and nlohmann's type-system internals, so it goes
++    // to the server log, never into the body.
++    header_print("ERROR", std::string("Request failed: ") + error.what());
++    const auto ev = flm::error_model::public_exception_error(error, stage);
+     return {ev.status, ev.type, ev.message, ev.param, ev.session_cleared};
  }
  
- /// \brief insert() returned false without being cancelled: the reason the model gave, if any
-@@ -92,19 +101,6 @@ json ModelErrorResponse(const ModelRequestError& error) {
-     return openai_error_json(model_error(error));
- }
- 
--json ExceptionResponse(const std::exception& error) {
--    if (const auto* model_error = dynamic_cast<const ModelRequestError*>(&error))
--        return ModelErrorResponse(*model_error);
--    return {{"error", error.what()}};
--}
--
--/// \brief The reply to an exception on a /v1 endpoint: an OpenAI error body whose code makes it an HTTP 500
--/// \note ExceptionResponse above keeps the Ollama shape ({"error": "..."}, no code, so HTTP 200)
--///       that the /api/* handlers send; only the /v1 handlers use this one.
--json OpenAIExceptionResponse(const std::exception& error) {
--    return openai_error_json(exception_error(error));
--}
--
- /// \brief The reply when insert() returned false without being cancelled: the reason the model gave, if any
- json PrefillFailedResponse(const chat_meta_info_t& meta_info) {
-     return openai_error_json(prefill_failed_error(meta_info));
-@@ -194,6 +190,24 @@ static json model_error(RestHandler::ModelLoad why, const std::string& model) {
-     }
- }
- 
-+// e.what() can quote the request's own bytes and nlohmann's type-system
-+// internals, so it goes to the server log, never into the response body.
-+// request_fault marks a catch around prompt processing (insert(), or
-+// generate_with_prompt(), which also decodes), where a chat template
-+// rejecting the conversation throws a plain std::runtime_error.
-+// Elsewhere a json::exception almost always means a request field had a
-+// shape a handler didn't expect; anything else is a server fault.
-+static json exception_error(const char* where, const std::exception& e, bool request_fault = false) {
-+    header_print("ERROR", std::string(where) + ": " + e.what());
-+    // A ModelRequestError carries its own curated message and status.
-+    if (const auto* model_error = dynamic_cast<const ModelRequestError*>(&e))
-+        return ModelErrorResponse(*model_error);
-+    if (request_fault || dynamic_cast<const json::exception*>(&e))
-+        return json{{"error", {{"message", "Invalid request"}, {"type", "invalid_request_error"},
-+                               {"code", "invalid_value"}}}};
-+    return json{{"error", {{"message", "Internal error"}, {"type", "server_error"}}}};
-+}
-+
- static bool starts_with_ci(const std::string& s, const char* prefix) {
-     const size_t n = std::strlen(prefix);
-     if (s.size() < n) return false;
-@@ -971,7 +985,7 @@ void RestHandler::handle_systemone(const std::string& raw_body,
+@@ -1156,7 +1159,7 @@ void RestHandler::handle_systemone(const std::string& raw_body,
      catch (const std::exception& e) {
          header_print("ERROR", "System One request failed: " << e.what());
          reply["__http_status"] = 500;
@@ -164,306 +146,64 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
      }
      send_response(reply);
  }
-@@ -1071,8 +1085,7 @@ void RestHandler::handle_show(const json& request,
-         send_response(info);
-     }
-     catch (const std::exception& e) {
--        json error_response = { {"error", e.what()} };
--        send_response(error_response);
-+        send_response(exception_error("handle_show", e));
-     }
- }
- 
-@@ -1133,16 +1146,14 @@ void RestHandler::handle_generate(const json& request,
-                     return;
-                 }
-             } catch (const std::exception& e) {
--                json error_response = ExceptionResponse(e);
--                send_response(error_response);
-+                send_response(exception_error("handle_generate", e, true));
-                 this->auto_chat_engine->clear_context();
-                 return;
-             }
-             try {
-                 auto_chat_engine->generate(meta_info, length_limit, ostream, [&] { return cancellation_token && cancellation_token->cancelled(); });
-             } catch (const std::exception& e) {
--                json error_response = ExceptionResponse(e);
--                send_response(error_response);
-+                send_response(exception_error("handle_generate", e));
-                 this->auto_chat_engine->clear_context();
-                 return;
-             }
-@@ -1167,16 +1178,14 @@ void RestHandler::handle_generate(const json& request,
-                     return;
-                 }
-             } catch (const std::exception& e) {
--                json error_response = ExceptionResponse(e);
--                send_response(error_response);
-+                send_response(exception_error("handle_generate", e, true));
-                 this->auto_chat_engine->clear_context();
-                 return;
-             }
-             try {
-                 auto_chat_engine->generate(meta_info, length_limit, ostream, [&] { return cancellation_token && cancellation_token->cancelled(); });
-             } catch (const std::exception& e) {
--                json error_response = ExceptionResponse(e);
--                send_response(error_response);
-+                send_response(exception_error("handle_generate", e));
-                 this->auto_chat_engine->clear_context();
-                 return;
-             }
-@@ -1200,8 +1209,7 @@ void RestHandler::handle_generate(const json& request,
-             send_response(response);
-         }
-     } catch (const std::exception& e) {
--        json error_response = ExceptionResponse(e);
--        send_response(error_response);
-+        send_response(exception_error("handle_generate", e));
-     }
- }
- 
-@@ -1262,8 +1270,7 @@ void RestHandler::handle_chat(const json& request,
-                     return;
-                 }
-             } catch (const std::exception& e) {
--                json error_response = ExceptionResponse(e);
--                send_response(error_response);
-+                send_response(exception_error("handle_chat", e, true));
-                 this->auto_chat_engine->clear_context();
-                 return;
-             }
-@@ -1271,8 +1278,7 @@ void RestHandler::handle_chat(const json& request,
-                 auto_chat_engine->generate(meta_info, length_limit, ostream,
-                     [&] { return cancellation_token && cancellation_token->cancelled(); });
-             } catch (const std::exception& e) {
--                json error_response = ExceptionResponse(e);
--                send_response(error_response);
-+                send_response(exception_error("handle_chat", e, true));
-                 this->auto_chat_engine->clear_context();
-                 return;
-             }
-@@ -1296,8 +1302,7 @@ void RestHandler::handle_chat(const json& request,
-                     meta_info, uniformed_input, length_limit, nstream,
-                     [&] { return cancellation_token && cancellation_token->cancelled(); });
-             } catch (const std::exception& e) {
--                json error_response = ExceptionResponse(e);
--                send_response(error_response);
-+                send_response(exception_error("handle_chat", e, true));
-                 this->auto_chat_engine->clear_context();
-                 return;
-             }
-@@ -1331,8 +1336,7 @@ void RestHandler::handle_chat(const json& request,
-             this->auto_chat_engine->clear_context();
-         }
-     } catch (const std::exception& e) {
--        json error_response = ExceptionResponse(e);
--        send_response(error_response);
-+        send_response(exception_error("handle_chat", e));
-     }
- }
- 
-@@ -1347,8 +1351,7 @@ void RestHandler::handle_models(const json& request,
+@@ -1623,7 +1626,8 @@ void RestHandler::handle_models(const json& request,
          json models = supported_models.get_all_models_ollama();
          send_response(models);
      } catch (const std::exception& e) {
--        json error_response = ExceptionResponse(e);
--        send_response(error_response);
-+        send_response(exception_error("handle_models", e));
+-        send_response(flm::error_model::make_error(500, e.what()));
++        header_print("ERROR", std::string("Listing models failed: ") + e.what());
++        send_response(flm::error_model::make_error(500, "Internal error"));
      }
  }
  
-@@ -1376,8 +1379,7 @@ void RestHandler::handle_models_openai(const json& request,
-         send_response(supported_models.get_all_models_openai(this->ctx_length));
-     }
-     catch (const std::exception& e) {
--        json error_response = { {"error", e.what()} };
--        send_response(error_response);
-+        send_response(exception_error("handle_models_openai", e));
-     }
- }
- 
-@@ -1449,8 +1451,7 @@ void RestHandler::handle_ps(const json& request,
-         // std::cout << "response: " << response.dump(4) << std::endl;
-         send_response(response);
-     } catch (const std::exception& e) {
--        json error_response = ExceptionResponse(e);
--        send_response(error_response);
-+        send_response(exception_error("handle_ps", e));
-     }
- }
- 
-@@ -1817,7 +1818,7 @@ void RestHandler::run_chat_turn(const json& request, chat_sink& sink,
-                     return;
-                 }
-             } catch (const std::exception& e) {
--                sink.on_error(exception_error(e));
-+                sink.on_error(exception_error(e, true));
-                 this->auto_chat_engine->clear_context();
-                 this->prompt_cache.reset();
-                 return;
-@@ -1856,8 +1857,7 @@ void RestHandler::run_chat_turn(const json& request, chat_sink& sink,
-             try {
-                 sink.on_end(turn_end(ostream.finish(), true));
-             } catch (const std::exception& e) {
--                header_print("ERROR", std::string("Finishing the stream failed: ") + e.what());
--                sink.on_error(exception_error(e));
-+                sink.on_error(exception_error(e, false, "Finishing the stream failed"));
-             }
-             log_request_summary(meta_info, this->auto_chat_engine->get_current_context_length(), this->auto_chat_engine->get_max_length());
-         }
-@@ -1890,7 +1890,7 @@ void RestHandler::run_chat_turn(const json& request, chat_sink& sink,
-                     return;
-                 }
-             } catch (const std::exception& e) {
--                sink.on_error(exception_error(e));
-+                sink.on_error(exception_error(e, true));
-                 this->auto_chat_engine->clear_context();
-                 this->prompt_cache.reset();
-                 return;
-@@ -1928,7 +1928,7 @@ void RestHandler::run_chat_turn(const json& request, chat_sink& sink,
-         }
- 
-     } catch (const std::exception& e) {
--        sink.on_error({500, "server_error", e.what(), std::string(), std::nullopt});
-+        sink.on_error(exception_error(e));
-     }
- }
- 
-@@ -2102,14 +2102,7 @@ void RestHandler::handle_openai_audio_transcriptions(const json& request,
-         send_response(error_response);
-     }
-     catch (const std::exception& e) {
--        json error_response = {
--            {"error", {
--                {"message", e.what()},
--                {"type", "server_error"},
--                {"code", 500}
--            }}
--        };
--        send_response(error_response);
-+        send_response(exception_error("handle_openai_audio_transcriptions", e));
-     }
- }
- 
-@@ -2216,7 +2209,7 @@ void RestHandler::handle_openai_completion(const json& request,
-                     return;
-                 }
-             } catch (const std::exception& e) {
--                send_stream_error(OpenAIExceptionResponse(e));
-+                send_stream_error(exception_error("handle_openai_completion", e, true));
-                 this->auto_chat_engine->clear_context();
-                 return;
-             }
-@@ -2226,15 +2219,14 @@ void RestHandler::handle_openai_completion(const json& request,
-                 send_stream_error(ModelErrorResponse(error));
-                 return;
-             } catch (const std::exception& e) {
--                send_stream_error(OpenAIExceptionResponse(e));
-+                send_stream_error(exception_error("handle_openai_completion", e));
-                 this->auto_chat_engine->clear_context();
-                 return;
-             }
-             try {
-                 ostream.finalize(meta_info);
-             } catch (const std::exception& e) {
--                header_print("ERROR", std::string("Finishing the stream failed: ") + e.what());
--                send_stream_error(OpenAIExceptionResponse(e));
-+                send_stream_error(exception_error("handle_openai_completion: finishing the stream", e));
-             }
-             log_request_summary(meta_info, this->auto_chat_engine->get_current_context_length(), this->auto_chat_engine->get_max_length());
- 
-@@ -2259,16 +2251,14 @@ void RestHandler::handle_openai_completion(const json& request,
-                     return;
-                 }
-             } catch (const std::exception& e) {
--                json error_response = OpenAIExceptionResponse(e);
--                send_response(error_response);
-+                send_response(exception_error("handle_openai_completion", e, true));
-                 this->auto_chat_engine->clear_context();
-                 return;
-             }
-             try {
-                 auto_chat_engine->generate(meta_info, length_limit, ostream, [&] { return cancellation_token && cancellation_token->cancelled(); });
-             } catch (const std::exception& e) {
--                json error_response = OpenAIExceptionResponse(e);
--                send_response(error_response);
-+                send_response(exception_error("handle_openai_completion", e));
-                 this->auto_chat_engine->clear_context();
-                 return;
-             }
-@@ -2301,13 +2291,6 @@ void RestHandler::handle_openai_completion(const json& request,
-         }
-     }
-     catch (const std::exception& e) {
--        json error_response = {
--            {"error", {
--                {"message", e.what()},
--                {"type", "server_error"},
--                {"code", 500}
--            }}
--        };
--        send_response(error_response);
-+        send_response(exception_error("handle_openai_completion", e));
-     }
- }
 diff --git a/src/server/server.cpp b/src/server/server.cpp
 --- a/src/server/server.cpp
 +++ b/src/server/server.cpp
-@@ -410,7 +410,7 @@ void HttpSession::handle_request(bool cors) {
-             res_.keep_alive(false);
-             res_.result(http::status::internal_server_error);
-             res_.set(http::field::content_type, "application/json");
--            res_.body() = dump_error_body(json{ {"error", std::string("Internal server error: ") + e.what()} });
-+            res_.body() = dump_error_body(json{ {"error", { {"message", "Internal error"}, {"type", "server_error"} }} });
-             res_.prepare_payload();
-         } else {
-             close_connection();
-@@ -920,8 +920,8 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
-                 response_ref.set(http::field::content_type, "text/plain; charset=utf-8");
-             }
-             else {
--                // response_data can be a handler's own {"error": e.what()} body,
--                // and e.what() is not guaranteed valid UTF-8.
-+                // response_data can echo request text (e.g. a model tag), which
-+                // is not guaranteed valid UTF-8.
-                 response_ref.body() = dump_error_body(response_data);
-                 response_ref.set(http::field::content_type, "application/json");
-             }
-@@ -957,13 +957,14 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
-             unregister_active_request(request_id);
- 
+@@ -446,8 +446,7 @@ void HttpSession::handle_request(bool cors, const std::shared_ptr<AcceleratorReq
+     } catch (const std::exception& e) {
+         header_print("LOG", "Unhandled exception in request: " + std::string(e.what()));
+         deferred = false;
+-        auto err = flm::error_model::exception_error(e);
+-        if (err.status == 500) err.message = "Internal server error: " + err.message;
++        const auto err = flm::error_model::public_exception_error(e);
+         if (try_begin_response()) {
+             res_ = {};
+             res_.version(req_.version());
+@@ -1181,9 +1180,10 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
+             // A route that parses the body itself (any Content-Type) got a malformed one: 400.
+             // A parse error on anything else (model output, a file) stays a 500.
              const bool bad_body = !json::accept(req_ref.body());
-+            if (!bad_body) header_print("ERROR", "Handler exception: " + std::string(e.what()));
-             res_ref.result(bad_body ? http::status::bad_request : http::status::internal_server_error);
-             res_ref.body() = bad_body
-                 ? dump_error_body(json{ {"error", {
-                     {"message", "Invalid JSON: " + json_log::what(e)},
-                     {"type", "invalid_request_error"},
-                     {"code", 400}}} })
--                : dump_error_body(json{ {"error", std::string("Handler exception: ") + e.what()} });
-+                : dump_error_body(json{ {"error", { {"message", "Internal error"}, {"type", "server_error"} }} });
-             res_ref.set(http::field::content_type, "application/json");
-             res_ref.prepare_payload();
- 
-@@ -976,7 +977,8 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
-             unregister_active_request(request_id);
- 
-             res_ref.result(http::status::internal_server_error);
--            res_ref.body() = dump_error_body(json{ {"error", std::string("Handler exception: ") + e.what()} });
-+            header_print("ERROR", "Handler exception: " + std::string(e.what()));
-+            res_ref.body() = dump_error_body(json{ {"error", { {"message", "Internal error"}, {"type", "server_error"} }} });
-             res_ref.set(http::field::content_type, "application/json");
-             res_ref.prepare_payload();
- 
-@@ -1239,7 +1241,10 @@ std::unique_ptr<WebServer> create_lm_server(model_list& models, ModelDownloader&
++            if (!bad_body) header_print("ERROR", std::string("Handler exception: ") + e.what());
+             finish_with_error(bad_body
+                 ? flm::error_model::ErrorValue{400, "invalid_request_error", "Invalid JSON: " + json_log::what(e)}
+-                : flm::error_model::ErrorValue{500, "server_error", std::string("Handler exception: ") + e.what()});
++                : flm::error_model::ErrorValue{500, "server_error", "Internal error"});
+         }
+         catch (const ModelRequestError& e) {
+             flm::error_model::ErrorValue err;
+@@ -1195,9 +1195,8 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
+             finish_with_error(err);
+         }
+         catch (const std::exception& e) {
+-            auto err = flm::error_model::exception_error(e);
+-            if (err.status == 500) err.message = "Handler exception: " + err.message;
+-            finish_with_error(err);
++            header_print("ERROR", std::string("Handler exception: ") + e.what());
++            finish_with_error(flm::error_model::public_exception_error(e));
+         }
+         catch (...) {
+             finish_with_error(flm::error_model::ErrorValue{500, "server_error", "Unknown handler exception"});
+diff --git a/src/server/server_routes.cpp b/src/server/server_routes.cpp
+--- a/src/server/server_routes.cpp
++++ b/src/server/server_routes.cpp
+@@ -337,8 +337,9 @@ std::unique_ptr<WebServer> create_lm_server(model_list& models, ModelDownloader&
                  try {
                      parts = parse_multipart(req);
                  } catch (const std::exception& e) {   // not a multipart/form-data body: the client's mistake, not a server error
--                    send_response({{"error", {{"message", std::string("the request must be multipart/form-data with a \"file\" field: ") + e.what()}, {"type", "invalid_request_error"}, {"code", 400}}}});
-+                    // Upstream's fixed text stays in the body; what the parser
-+                    // reports stays in the log, as for every other served catch.
-+                    header_print("ERROR", std::string("Multipart parse failed: ") + e.what());
-+                    send_response({{"error", {{"message", "the request must be multipart/form-data with a \"file\" field"}, {"type", "invalid_request_error"}, {"code", 400}}}});
++                    header_print("ERROR", std::string("Not a multipart/form-data body: ") + e.what());
+                     send_response(flm::error_model::make_error(
+-                        400, std::string("the request must be multipart/form-data with a \"file\" field: ") + e.what()));
++                        400, "the request must be multipart/form-data with a \"file\" field"));
                      return;
                  }
-                 json request_json;
+                 request_json["model"] = parts["model"].content;

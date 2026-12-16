@@ -27,7 +27,7 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "fastflowlm";
-  version = "1.0.14";
+  version = "1.0.16";
 
   __structuredAttrs = true;
   strictDeps = true;
@@ -36,7 +36,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "ROCm";
     repo = "FastFlowLM";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Tr07spJwrazpKkGId2/ARInaNGGvfWk8U0mFIk/6amU=";
+    hash = "sha256-znc+oGvvZkc+S94l0hjj6tSo0dOFDqnVF6lL5jHMA0I=";
     # third_party/tokenizers-cpp is built below; third_party/xgrammar's
     # sources are compiled straight into flm.
     fetchSubmodules = true;
@@ -44,221 +44,15 @@ stdenv.mkDerivation (finalAttrs: {
 
   # flm serve's request handling has bugs, found by running OpenFlowLM-Next's
   # server-api conformance suite against it (#164, #171, #173), by review
-  # (#175, #187), and by the conformance runs' startup probe (#178):
-  #   - server-error-handling.patch: a malformed request body could throw
-  #     twice while the server built its own error response (nlohmann's
-  #     default dump() validates UTF-8, and e.what() quotes the request's
-  #     bytes), escaping every catch before the NPU lock was released and
-  #     wedging it permanently. v1.0.9 releases the lock through an RAII
-  #     guard upstream, so the wedge is gone, and v1.0.13 dumps its own
-  #     error bodies, 404 and 400 included, with the non-throwing
-  #     dump_error_body() (what this patch used to add as safe_dump()) and
-  #     ignores a non-string request_id. The patch keeps the two dumps that
-  #     are left: a handler's streamed chunk and its send_response() body.
-  #     error.code was mapped to an HTTP status only for an object with a
-  #     numeric code, so a bare-string error (or an object with a string
-  #     code, which model-identity.patch's errors carry) stayed HTTP 200 --
-  #     supersedes #157, whose numeric-code mapping this keeps, plus a 400
-  #     default for other shapes. (request-validation.patch, which checked
-  #     the required fields of /api/show, /api/generate, /api/chat and the
-  #     embeddings routes, is dropped: v1.0.13's http_guard.hpp does that.)
-  #   - model-identity.patch (#173): a request naming a model tag the build
-  #     does not know evicted the served model, loaded llama3.2:1b in its
-  #     place, and answered under the requested tag. (/v1/embeddings did the
-  #     same with its vectors; v1.0.13 loads the embedding model the request
-  #     names and answers an unknown or non-embedding tag 400, so that part
-  #     of the patch is dropped.) The tag is now resolved before anything is
-  #     unloaded: unknown, empty, "model-faker" and non-chat tags get 400
-  #     model_not_found, and a known model that fails to load gets 500 (a
-  #     "server_error" type now maps to 500 in the status mapping above).
-  #     v1.0.12 itself answers an unknown tag on /v1/chat/completions and
-  #     /v1/completions with a 404 before the load (is_known_model), and a
-  #     no-model request 400 and a failed load 500; the patch keeps that 404
-  #     and routes the rest of those two handlers through its own checks, so
-  #     there an unknown tag is 404, not 400. An omitted `model` is still
-  #     served by the loaded chat model. A model_list.json entry with a
-  #     missing or non-string `details.family` now fails the load as 500
-  #     model_load_failed, not a 400 (#181). A per-request `backend` the
-  #     family does not provide is refused 400 before anything is unloaded.
-  #     v1.0.11's d3 decision models count as non-chat tags too, since
-  #     get_auto_model() maps them to the same Llama substitution, and so do
-  #     v1.0.13's extension embedding entries, which are refused the same way
-  #     instead of evicting the served model on a failed chat load.
-  #     v1.0.10's own swap (clear the tag and prompt cache, then download,
-  #     resolve and load in one try) is kept as the step after these checks.
-  #     v1.0.14 refuses an unknown or embedding tag before the load on all four
-  #     generation routes (404 on /v1, 400 for a no-model request), so what is
-  #     carried is the 400 model_not_found on /api/*, the non-chat and
-  #     bad-backend gates, the malformed-entry 500, and the ModelLoad statuses
-  #     the handlers answer from; its own already-loaded fast path and its
-  #     early Incompatible check are dropped. Upstream's /v1 pre-check
-  #     (generation_model_error) reads the entry too -- is_embedding_model
-  #     dereferences details.family -- so the patch wraps it and answers a
-  #     malformed entry there as the same 500 rather than a 400.
-  #   - no-exception-text.patch (#175): handlers built client error bodies
-  #     from a caught exception's e.what(), which for nlohmann errors
-  #     reflects request bytes and library internals. Bodies now carry a
-  #     fixed message and e.what() goes to the server log: a json::exception,
-  #     or any exception from a catch around prompt processing (where a chat
-  #     template rejects the conversation), gets 400 invalid_request_error
-  #     "Invalid request", as those catches did before; anything else gets
-  #     500 server_error "Internal error"; a ModelRequestError (phi4's and,
-  #     since v1.0.12, llama3's fail_inference) keeps its curated fixed text
-  #     and the inner exception text goes to the log. The SSE error event v1.0.10 sends when
-  #     /v1/chat/completions or /v1/completions fails mid-stream goes through
-  #     the same mapping, as do v1.0.13's /v1 handler catches (its
-  #     OpenAIExceptionResponse carried e.what()) and the 500 bodies of
-  #     WebServer::handle_request and HttpSession::handle_request. The
-  #     embeddings handler keeps the curated text of a std::invalid_argument
-  #     (unknown model, bad dimensions) and gives the rest the fixed message.
-  #     Qwen2-VL's insert() put the chat-template exception's e.what() in
-  #     meta_info.error_message, which /v1's PrefillFailedResponse sends to the
-  #     client; it now carries a fixed message and the text stays in the log
-  #     line beside it. v1.0.14's /v1/audio/transcriptions catch appends
-  #     parse_multipart's e.what() (a fixed literal) to upstream's fixed
-  #     "must be multipart/form-data" 400 message; the patch keeps the fixed
-  #     message in the body and moves e.what() to the log.
-  #     v1.0.11's /v1/systemone and /v1/decisions 500 body
-  #     drops its appended e.what() and keeps the fixed text, and their 422
-  #     for a body that is not JSON drops the parser's message (line, column
-  #     and offending byte of the body). (A malformed
-  #     max_prefill_len or model path entry in model_list.json failing the
-  #     load as 500 model_load_failed, which this patch used to add, is
-  #     upstream since v1.0.10.)
-  #   - embed-task-prompt.patch: /v1/embeddings took its task prompt from
-  #     `prompt_name` (alias `task_type`) and used the query prefix without
-  #     either. v1.0.13 reads only `task` (the name Gemma_Embedding's prefix
-  #     function takes), so those two fields would be ignored and the vector
-  #     would silently carry the query prefix. handle_embeddings now resolves
-  #     both fields before the model is touched, onto `task`, with the old
-  #     names mapped to upstream's vocabulary (Retrieval-query and
-  #     search_query are query, STS is sentence_similarity, ...); a value that
-  #     is not a string, an unknown name, or two fields (or a `task`) that
-  #     name different tasks is a 400 invalid_value. Names the old table
-  #     accepted but the model has no prompt for (MultilabelClassification,
-  #     BitextMining, search_result) are now a 400 as unknown instead of a
-  #     query vector. A request with only `task` is untouched. v1.0.14 moved
-  #     the task into the embedding provider's input item, so the fold now
-  #     writes each item's `task` (a bare string input becomes {"text": ..., 
-  #     "task": ...}) and the two-fields-disagree check reads the item's task.
-  #   - ps-loaded-models.patch (#178): GET /api/ps built its entry from
-  #     current_model_tag unconditionally, so with no chat model loaded (flm
-  #     serve with no tag, a non-chat startup tag such as embed-gemma:300m,
-  #     or after a failed load) it looked up the "model-faker" sentinel -- a
-  #     missing-key read on a const json, undefined behavior that answered
-  #     400 -- and since GET /api/ps isn't serialized by the NPU lock, the
-  #     same UB was reachable mid-load, when the new engine is set before
-  #     current_model_tag. It now lists the chat model only under a real tag
-  #     ({"models": []} otherwise; since v1.0.14 the tag itself, not the engine
-  #     pointer, is what says one is loaded -- see ps-serving-snapshot.patch,
-  #     which this depends on), and like Ollama also lists the loaded embedding
-  #     model (since v1.0.13 loads
-  #     embedding models per request; ps-serving-snapshot.patch publishes its
-  #     tag). Whisper (--asr) is not listed.
-  #   - chat-decode-fault.patch (#180): non-streaming /api/chat ran
-  #     generate_with_prompt() -- prefill then decode -- inside a catch that
-  #     answered any exception 400 invalid_request_error, so a decode-time
-  #     NPU/runtime fault was reported as a non-retryable client error. The
-  #     catch now answers 400 only while meta_info.prompt_tokens is still 0
-  #     (template/prefill) and 500 server_error after. v1.0.9 moved this
-  #     route onto the insert()+generate() split the other handlers use,
-  #     which the patch keeps: Qwen3, Qwen3.5 and Qwen3.6-MoE insert() holds
-  #     back the tail of the generation prompt for generate() to feed, so the
-  #     per-model generate_with_prompt() overrides are not a safe route to
-  #     call (GPT-OSS content no longer carries the
-  #     <|start|>assistant...<|end|> wrapper).
-  #   - stream-chat-generate.patch (#187): streaming /api/chat ran insert()
-  #     twice and never generate(), so every streaming /api/chat request
-  #     segfaulted flm serve. v1.0.9 fixed that upstream (insert() then
-  #     generate(), as streaming /api/generate and /v1/chat/completions do);
-  #     the patch keeps the catch around that generate() classifying a decode
-  #     fault as 500 server_error rather than the 400 invalid_request_error
-  #     the shared insert() catch gives a template or prefill rejection.
-  #   - ps-serving-snapshot.patch (#184): GET /api/ps is not serialised by
-  #     the NPU lock, and read auto_chat_engine and current_model_tag while an
-  #     NPU route's ensure_model_loaded reset and reassigned them -- a data
-  #     race, undefined behavior. It now reads a tag ensure_model_loaded
-  #     publishes under its own mutex, held only for the assignment (never
-  #     across a load), so /api/ps does not wait on a load. The tag is
-  #     cleared before the old engine is torn down and set once the new one
-  #     has loaded, so during a swap /api/ps answers [] rather than the
-  #     outgoing model. What the patch still carries is two reads: it drops
-  #     ps-loaded-models' `auto_chat_engine &&` gate -- that pointer is reset
-  #     and reassigned by ensure_model_loaded outside any lock -- in favour of
-  #     the chat tag upstream now publishes under model_info_mutex, and it
-  #     publishes the embedding tag from ensure_embed_model_loaded under its
-  #     own mutex instead of reading current_embedding_tag, so the two patches
-  #     are dropped or kept together. v1.0.13's handle_embeddings holds
-  #     embedding_mutex for the whole request, model download included, so
-  #     /api/ps reading current_embedding_tag under it would stall behind a
-  #     pull. (POST /api/embeddings ran without the NPU lock; v1.0.13
-  #     lists it in requires_npu_access itself. v1.0.9 now takes the lock in
-  #     POST /v1/completions, which swapped models unlocked, and releases it
-  #     when the handler returns, because handlers call clear_context() on the
-  #     engine after sending.) v1.0.14 publishes the chat tag the same way
-  #     itself -- model_info_mutex, cleared before the old engine is torn down
-  #     and set once the new one has loaded -- so only the embedding tag's
-  #     publication is carried.
-  #   - accept-loop-rearm.patch (#202): a client that reset its connection
-  #     while it sat in the accept queue made the HttpSession constructor
-  #     throw: accept() still returns the socket, and remote_endpoint() on it
-  #     fails with ENOTCONN. The throw escaped do_accept's handler after the
-  #     slot was counted and before do_accept() re-armed, so the slot leaked,
-  #     that I/O thread ended, and flm serve never accepted another connection
-  #     until restart. The constructor now uses the error_code overloads (the
-  #     session then ends through read_request's error path, which releases
-  #     the slot), and do_accept catches a throw from session setup and still
-  #     re-arms. It gives the slot back itself only when no session was
-  #     constructed; a constructed one releases it from its destructor.
-  #   - cancel-client-disconnect.patch (#191): /api/generate, streaming
-  #     /api/chat and /v1/completions never passed the request's
-  #     cancellation predicate to insert()/generate(), so a client that
-  #     disconnected left flm serve decoding to its token limit. v1.0.9 passes
-  #     the predicate in all of them, including non-streaming /api/chat, and
-  #     v1.0.13 ends a cancelled /v1/completions prefill itself (a failed one
-  #     now answers an error, not "Max length reached"), but answers the
-  #     non-streaming one with a JSON null, where the patch makes it {} like
-  #     the other non-streaming cancels. The patch keeps the
-  #     rest for /api/generate and /api/chat: a cancelled prefill ends the
-  #     request the way a cancelled decode does -- finalising the stream (or
-  #     answering {} on the non-streaming branches) instead of "Max length
-  #     reached" -- and, like
-  #     /v1/chat/completions, resets the token only on the streaming branches
-  #     (cancel-keep-early.patch drops those resets again): on a non-streaming
-  #     one a reset erases the cancel of a client that left while queued, and
-  #     nothing else would notice.
-  #   - (model-list-download-check.patch (#181): ensure_model_loaded's
-  #     pre-evict download check read the model_list.json entry's `name` and
-  #     `flm_min_version`, and parsed the model's local config.json, outside
-  #     any try, so an entry missing either reached the handler as a JSON error
-  #     answered 400 invalid_request_error. Dropped as merged in v1.0.14:
-  #     resolve_model_load() moved that check inside ensure_model_loaded's try
-  #     and still ahead of the unload, so the same entry now fails the load as
-  #     500 model_load_failed.)
-  #   - cancel-keep-early.patch (#201): the streaming handlers called
-  #     cancellation_token->reset() before insert(), so a cancel that landed
-  #     before the handler -- a client that left while queued behind a busy
-  #     NPU (the disconnect monitor fires as soon as the request is
-  #     dequeued), during a model load, or a POST /api/cancel (which only
-  #     reaches the target since cancel-request-id.patch) -- was erased and
-  #     the whole prefill ran. Upstream added reset() in v0.9.24/v0.9.25,
-  #     when the token was already created fresh per request and only
-  #     /api/cancel or a failed chunk write could set it; the disconnect
-  #     monitor came in April 2026 (4ffe631). On a fresh token it can only
-  #     erase a real cancel, so the resets are dropped (moving them before
-  #     the monitor is armed would be the same no-op). The reset did mask one
-  #     monitor false positive, by thread race: a client that half-closes its
-  #     socket (shutdown(SHUT_WR)) after sending reads as EOF, and a streaming
-  #     request from one now is always cancelled (9 of 10 survived before),
-  #     as on every non-streaming branch already. Read-side EOF cannot tell a
-  #     half-close from a close; lemond (libcurl), curl, requests and httpx
-  #     were checked and do not half-close.
+  # (#175, #187), and by the conformance runs' startup probe (#178). The series,
+  # in the order the patches apply:
+  #   - use-system-codecs.patch: see the note above the patch.
   #   - qwen3-5-omni-prefill-cancel.patch (#209): Qwen3_5_Omni::insert checks
   #     the cancellation predicate between prefill chunks and, on a cancel,
   #     sets stop_reason = CANCEL_DETECTED and breaks -- but still sampled
   #     from last_thinker_result (only assigned on the last chunk, so stale on
   #     an early cancel), bumped total_tokens, checkpointed and returned true.
-  #     The caller then ran generate(), whose forced  thinking block does four
+  #     The caller then ran generate(), whose forced thinking block does four
   #     NPU forwards and samples a token before its first cancel check, so a
   #     request cancelled mid-prefill decoded one token from a truncated
   #     prompt. It now returns false right after meta_info.prompt_tokens, as
@@ -266,6 +60,14 @@ stdenv.mkDerivation (finalAttrs: {
   #     total_tokens, sampling and checkpoint, so no KV/checkpoint state is
   #     left half-updated. No model_list.json entry selects this class, so
   #     the fix is build-verified only (#209).
+  #   - thread-safe-localtime.patch (#197): flm serve runs its handlers on I/O
+  #     threads, and minja's strftime_now (from chat_template::apply) called the
+  #     non-reentrant localtime(), which shares one process-wide static struct
+  #     tm, so concurrent chat requests raced it. It now uses localtime_r with a
+  #     caller-owned struct tm. (v1.0.16 already uses localtime_r in the request
+  #     logger, server.cpp get_current_time_string(), and in handle_ps, which
+  #     keeps separate local and UTC buffers and compares (year, day-of-year),
+  #     so those two sites of the original patch are dropped.)
   #   - accept-error-backoff.patch (#207): do_accept re-armed unconditionally
   #     after its handler ran, including when async_accept had failed. A
   #     persistent accept error such as EMFILE/ENFILE -- once the process is
@@ -274,27 +76,83 @@ stdenv.mkDerivation (finalAttrs: {
   #     up. The error branch now waits 100 ms on a steady_timer before
   #     re-arming; the success path (including the connection-cap reject) is
   #     unchanged, and the pending connection stays in the backlog, so it is
-  #     accepted once a descriptor is available. Measured on halo under
-  #     descriptor exhaustion: the process burned ~3 cores before and stayed
-  #     idle after, and it accepts again once the limit is restored.
+  #     accepted once a descriptor is available. The accept result is read
+  #     before remote_endpoint(ec), which overwrites ec, so a client that reset
+  #     before the endpoint lookup is not delayed. Measured on halo under
+  #     descriptor exhaustion (against v1.0.14): the process burned ~3 cores
+  #     before and stayed idle after, and it accepts again once the limit is
+  #     restored.
+  #   - lm-config-throw.patch (#220): LM_Config::_load_json() called exit(1)
+  #     when a model directory had no config.json, so the fault was
+  #     uncatchable and killed the process on every path that parsed a
+  #     model's config -- `flm pull`, and the optional whisper-v3 /
+  #     cohere-transcribe2 / r2t2 / embed-gemma loads at `flm serve` startup.
+  #     It now throws std::runtime_error and its callers handle it:
+  #     ensure_model_loaded answers the serve request path 500 through its own
+  #     try; pull_model's existing catch turns it into a clean CLI error and
+  #     exit 1; and the optional startup loads log the fault, drop ASR (every
+  #     ASR engine ensure_asr_model_loaded can create, now including v1.0.16's
+  #     Cohere Transcribe) and, for --embed, the embedding preload, and keep
+  #     serving chat models instead of aborting startup.
+  #   - model-identity.patch (#173): a request naming a model tag the build
+  #     does not know evicted the served model, loaded llama3.2:1b in its
+  #     place, and answered under the requested tag. v1.0.16 refuses an unknown
+  #     or embedding tag before the load on every generation route
+  #     (generation_model_error: 404 for an unknown tag, 400 for an embedding
+  #     tag, and 400 for a no-model request), so that part of the patch is
+  #     dropped. What is carried: /api/generate, /api/chat and /v1/completions
+  #     refused only embedding tags, so a whisper, d3 or d1 tag still reached
+  #     resolve_model_load(), which substitutes llama3.2:1b for those families
+  #     and loaded it under the requested tag -- they now go through
+  #     chat_model_error() like /v1/chat/completions, answering 400 before any
+  #     load; a per-request `backend` the family does not provide is refused
+  #     400 in generation_model_error() (resolve_model_load() would report it
+  #     only as a failed 500 load); and a model_list.json entry with no or a
+  #     non-string `details.family`, or a size map that is not an object, is a
+  #     server-side fault answered 500 instead of the 400 a json::exception
+  #     would become. Status codes are integers: a string code (the patch's
+  #     old "model_not_found") no longer maps to a status in v1.0.16's error
+  #     extraction and would answer 200. Not carried: an explicit
+  #     `"model": "model-faker"` or "" is served by the loaded chat model, as
+  #     upstream does.
   #   - model-list-entry-validation.patch (#204, #205): two more malformed
-  #     model_list.json paths in ensure_model_loaded broke the #181 contract.
-  #     A bare tag (no ":size") whose size map is an empty object made
-  #     rectify_model_tag() read end().key() (undefined behavior), and a
-  #     non-object size map threw invalid_iterator answered 400. Upstream's
-  #     untouched return for a missing or empty family is unreachable from a
-  #     request, since apply_support_filter erases empty families at startup:
-  #     a bare tag for one is refused 400 model_not_found. Only a non-object
-  #     size map reaches the patch's throw (std::runtime_error, caught before
-  #     anything is unloaded and answered 500 model_load_failed, #205). And an entry with a missing or non-array
+  #     model_list.json paths broke the #181 contract. A bare tag whose size
+  #     map is not an object made rectify_model_tag() read begin().key() on it
+  #     (invalid_iterator, answered 400); it now throws std::runtime_error,
+  #     caught inside ensure_model_loaded's try before anything is unloaded and
+  #     answered 500 model_load_failed (#205). (An empty size map is handled by
+  #     v1.0.16, and its try around resolve_model_load() already covers a
+  #     throwing rectify_model_tag().) And an entry with a missing or non-array
   #     `files` had get_missing_files() swallow the type_error and report
   #     nothing missing, so a model not on disk reached
-  #     LM_Config::_load_json's exit(1) and killed the process; the selected
-  #     chat entry's `files` is now validated up front (a non-empty array of
-  #     strings that lists config.json), so the same malformed entry is
-  #     refused 500 model_load_failed without unloading (#204). d3 and
-  #     embedding entries skip that check like the other non-chat families,
-  #     which are refused.
+  #     LM_Config::_load_json; the chat entry's `files` is validated up front
+  #     (a non-empty array of strings that lists config.json), so the same
+  #     malformed entry is refused 500 model_load_failed without unloading
+  #     (#204).
+  #   - embed-task-prompt.patch: /v1/embeddings took its task prompt from
+  #     `prompt_name` (alias `task_type`) and used the query prefix without
+  #     either. v1.0.16 reads only each input item's `task` (the name
+  #     Gemma_Embedding's prefix function takes), so those two fields would be
+  #     ignored and the vector would silently carry the query prefix.
+  #     handle_embeddings resolves both fields before the model is touched,
+  #     writing each item's `task` (a bare string input becomes {"text": ...,
+  #     "task": ...}), with the old names mapped to upstream's vocabulary
+  #     (Retrieval-query and search_query are query, STS is
+  #     sentence_similarity, ...); a value that is not a string, an unknown
+  #     name, or two fields (or an item's `task`) that name different tasks is a
+  #     400. Names the old table accepted but the model has no prompt for
+  #     (MultilabelClassification, BitextMining, search_result) are a 400 as
+  #     unknown instead of a query vector. A request with only `task` is
+  #     untouched.
+  #   - ps-loaded-models.patch (#178, #184): GET /api/ps never listed the
+  #     loaded embedding model. v1.0.16 builds /api/ps from each chat slot's
+  #     published entry under model_info_mutex (which also fixes the sentinel
+  #     lookup of #178 and the unlocked read of auto_chat_engine of #184), but
+  #     lists no embedding model. The patch adds it, like Ollama, from a tag
+  #     ensure_embed_model_loaded publishes under its own mutex rather than
+  #     reading current_embedding_tag, because handle_embeddings holds
+  #     embedding_mutex for the whole request, model download included, so
+  #     /api/ps would stall behind a pull. Whisper (--asr) is not listed.
   #   - cancel-request-id.patch (#210): every route, POST /api/cancel
   #     included, registered its own cancellation token under the body's
   #     request_id. A cancel therefore overwrote its target's registry slot,
@@ -308,190 +166,181 @@ stdenv.mkDerivation (finalAttrs: {
   #     client, so such a request is cancellable only by client disconnect.
   #     A caller-supplied request_id is still used verbatim, and anyone who
   #     knows it can cancel it: /api/cancel has no ownership check.
-  #   - stream-error-body.patch (#199): a non-deferred streaming handler whose
-  #     generate() threw (or that otherwise reached its outer catch) after
-  #     chunks were sent called send_response(error) and returned, but
-  #     send_response only writes for a deferred session and handle_request
-  #     skipped write_response() because is_streaming_ was already set, so the
-  #     client got a truncated stream with no error. handle_request now emits
-  #     the handler's pending res_ body in the stream's own framing (Ollama
-  #     NDJSON {"error":"..."}, the string its clients read; OpenAI SSE
-  #     data: {"error":{...}}) as the stream's final
-  #     event, which terminates the chunked body, closes the connection and
-  #     releases the slot; the body is the handler's existing generic error
-  #     (no exception text, #175). v1.0.10 ends /v1/chat/completions and
-  #     /v1/completions itself (an SSE error event, then [DONE]) when
-  #     generate() or finalize() throws, so this now matters for /api/generate
-  #     and /api/chat, and for any outer catch that still answers after the
-  #     first chunk.
-  #   - thread-safe-localtime.patch (#197): flm serve runs its handlers on 10
-  #     I/O threads, and three served-path sites called the non-reentrant
-  #     localtime()/gmtime(), which share one process-wide static struct tm.
-  #     handle_ps (expires_at) called both into that same buffer, so local_tm
-  #     and utc_tm aliased and its timezone offset was always +00:00; the
-  #     request logger's get_current_time_string() and minja's strftime_now
-  #     (from chat_template::apply) raced the same buffer. All three now use
-  #     localtime_r with a caller-owned struct tm, and handle_ps takes the
-  #     offset from tm_gmtoff (correct across DST and month ends), so no two
-  #     threads share a time buffer.
   #   - cancel-queued-request.patch (#222): a request waiting in the NPU queue
   #     was registered only when process_task ran, so POST /api/cancel with its
   #     request_id answered "not found" and the request then ran in full (#221
-  #     reached registered targets only). handle_request now parses the body
-  #     once and creates and registers the cancellation token at accept time for
+  #     reached registered targets only). handle_request now registers the
+  #     request's cancellation token under its request_id at accept time for
   #     the routes whose handler composes it into its generation loop
-  #     (/api/generate, /api/chat, /v1/chat/completions, /v1/completions, and
-  #     /v1/audio/transcriptions' self-ASR arms); a
-  #     dequeued already-cancelled request answers through the handler's existing
-  #     cancellation branch -- the same shape a client disconnect while queued
-  #     produces -- and AutoModel::_shared_insert checks the predicate before any
-  #     prefill, so the cancelled request never decodes. /api/cancel keeps its
-  #     own random id and is not registered; unregister_active_request erases a
-  #     slot only while it still holds that request's token, so a request that
-  #     reuses an id after a cancel is not erased by the cancelled request's
-  #     completion; embeddings has no cancellation path and keeps registering
-  #     when it starts, while /v1/audio/transcriptions registers at accept for
-  #     its self-ASR arms, which compose the token; a body that is not JSON is
-  #     answered 400
-  #     before the request is queued, and a non-string request_id gets a
-  #     generated one, as upstream does since v1.0.13. A route that parses its
-  #     own raw body (System One) takes no request_id from it, as upstream's
-  #     own parse skips those routes.
-  #   - lm-config-throw.patch (#220): LM_Config::_load_json() called exit(1)
-  #     when a model directory had no config.json, so the fault was
-  #     uncatchable and killed the process on every path that parsed a
-  #     model's config -- `flm pull`, and the optional whisper-v3 /
-  #     embed-gemma loads at `flm serve` startup. It now throws
-  #     std::runtime_error and its callers handle it: ensure_model_loaded
-  #     already answers the serve request path 500 model_load_failed
-  #     (#204/#205, kept; after the unload, v1.0.10's own try covers it);
-  #     pull_model's existing catch turns it into a clean CLI error and exit
-  #     1; and the optional startup loads log the fault, drop ASR (and, for
-  #     --embed, the embedding preload, which v1.0.13 makes throw out of the
-  #     constructor instead of exiting) and keep serving chat models instead
-  #     of aborting startup -- including v1.0.14's new r2t2 sidecar branch,
-  #     whose own catch upstream made exit(EXIT_FAILURE).
+  #     (/api/generate, /api/chat, /v1/chat/completions, /v1/completions,
+  #     /v1/messages, /v1/responses), from the body the session already parsed;
+  #     a body that does not parse registers nothing and is answered 400 when it
+  #     runs. A guard in the queued task unregisters the entry when the task
+  #     runs or is dropped from the queue, register_active_request returns the
+  #     token it displaced and a request refused for a full queue puts it back,
+  #     and unregister_active_request erases a slot only while it still holds
+  #     that request's token. v1.0.16 closes the connection of a dequeued
+  #     cancelled request without answering; that stays for a client that left,
+  #     but a request cancelled with POST /api/cancel is still connected and
+  #     runs into the handler's own cancellation branch, which answers it with
+  #     the cancelled shape. AutoModel::_shared_insert checks the predicate
+  #     before any prefill, so the cancelled request never decodes. /api/cancel
+  #     keeps its own random id and is not registered. Routes without a
+  #     cancellation path (embeddings, System One, transcriptions) keep
+  #     registering when they start.
+  #   - cancel-client-disconnect.patch (#191): /api/generate and streaming
+  #     /api/chat ended a cancelled prefill with "Max length reached" instead
+  #     of finalising the stream (or answering {} on the non-streaming
+  #     branch), and non-streaming /v1/completions answered a JSON null. v1.0.16
+  #     passes the cancellation predicate in every handler and ends a cancelled
+  #     prefill of /v1/chat/completions, /v1/messages, /v1/responses and
+  #     streaming /v1/completions itself; the patch keeps the rest: a cancelled
+  #     prefill ends the request the way a cancelled decode does, and
+  #     non-streaming /v1/completions answers {} like the other non-streaming
+  #     cancels. v1.0.16 no longer resets the token before insert() (see
+  #     cancel-keep-early below).
   #   - cancel-chat-nonstream.patch: upstream's non-streaming /api/chat answers
   #     200 with content "" when the request is cancelled before the first
   #     token, while /api/generate and /v1/completions answer {} (see
   #     cancel-client-disconnect.patch). The patch answers {} here too.
-  #   - cancel-queued-request-skip-load.patch (#243): the four handlers
-  #     (/api/generate, /api/chat, /v1/chat/completions, /v1/completions)
-  #     called ensure_model_loaded() before their cancellation branch, so a
-  #     request cancelled while queued (POST /api/cancel, or a client that
-  #     left while queued) loaded or swapped the model it names for nothing --
-  #     the load was pure cost, because the request's insert() then returned
-  #     immediately without prefilling or decoding. Three handlers (/api/generate,
-  #     /api/chat, /v1/completions) plus the non-streaming
-  #     /v1/chat/completions arm now check the cancellation predicate before
-  #     the load and always answer cancelled without loading, with the
-  #     endpoint's existing cancelled shape (the same body/shape the
-  #     post-insert branch emits), so no model is touched. Only the streaming
-  #     /v1/chat/completions arm needs a loaded chat engine, because its SSE
-  #     cancel answer dereferences it, so when no chat engine is loaded that
-  #     arm falls through to the load. AutoModel::_shared_insert's early
-  #     check (cancel-queued-request.patch) had already made the post-load
-  #     insert a no-op, so this patch only removes the cost. No context or
-  #     prompt cache is reset, because nothing was inserted.
+  #   - cancel-queued-request-skip-load.patch (#243): the handlers called
+  #     ensure_model_loaded() before their cancellation branch, so a request
+  #     cancelled while queued (POST /api/cancel, or a client that left while
+  #     queued) loaded or swapped the model it names for nothing -- the load
+  #     was pure cost, because the request's insert() then returned
+  #     immediately without prefilling or decoding. /api/generate, /api/chat,
+  #     /v1/completions and run_chat_turn (/v1/chat/completions, /v1/messages,
+  #     /v1/responses) now check the cancellation predicate before the load and
+  #     answer cancelled without loading, in the endpoint's existing cancelled
+  #     shape, so no model is touched. Only the streaming run_chat_turn arm
+  #     reports the context of a loaded chat engine, so when none is loaded that
+  #     arm falls through to the load. The batch-chat route (run_chat_batch,
+  #     `batch_messages`) does not check before its load. No context or prompt
+  #     cache is reset, because nothing was inserted.
+  #   - no-exception-text.patch (#175): handlers built client error bodies
+  #     from a caught exception's e.what(), which for nlohmann errors
+  #     reflects request bytes and library internals. Bodies now carry a
+  #     fixed message and e.what() goes to the server log: error_model's
+  #     new public_exception_error() maps a json::exception caught while the
+  #     request is read to 400 "Invalid request", anything else to 500
+  #     "Internal error", and keeps the text only of a std::invalid_argument,
+  #     which engines and handlers throw with a message written for the client
+  #     (an unknown model, a bad dimension). It is used for every
+  #     ExceptionResponse/EngineExceptionResponse of rest_handler.cpp and the
+  #     500 bodies of WebServer::handle_request and HttpSession::handle_request;
+  #     a ModelRequestError keeps its curated fixed text and the inner
+  #     exception text of llama3's and phi4's fail_inference goes to the log.
+  #     The embeddings handler, /v1/models, the multipart-parse 400 of
+  #     /v1/audio/transcriptions and System One's 500 do the same. Qwen2-VL's
+  #     insert() put the chat-template exception's e.what() in
+  #     meta_info.error_message, which /v1's PrefillFailedResponse sends to the
+  #     client; it now carries a fixed message and the text stays in the log
+  #     line beside it. System One's 422 for a body that is not JSON drops the
+  #     parser's message (line, column and offending byte of the body) in both
+  #     decision models; test/d3_contract pins the old text and is not built
+  #     here. v1.0.16 answers a chat-template rejection raised inside insert()
+  #     as a 500 (error_model's Stage::Engine), where v1.0.14 answered 400; the
+  #     patch keeps upstream's status.
+  #   - server-error-handling.patch: POST /api/cancel without a request_id
+  #     answered a bare-string {"error": ...} body, which has no code to map to
+  #     a status and so went out as HTTP 200; it is now a 400. v1.0.16 dumps
+  #     its own error bodies and a streamed chunk through the non-throwing
+  #     error_model::dump_json (invalid UTF-8 replaced), which is what this
+  #     patch used to add as safe_dump(), maps only an integer error.code in
+  #     400..599 to a status, and ends a stream that fails after its first
+  #     chunk with an error event (see below), so the rest of the patch is
+  #     dropped. A few other bare-string errors remain 200 on purpose upstream
+  #     (/api/pull and the other unimplemented Ollama routes, "Max length
+  #     reached", which closes the connection after the reply).
   # None of the patches carries attribution: model_error and the
   # model-identity checks and embed-task-prompt's name table are ported from
   # OpenFlowLM-Next (Vegard Berget), as were the since-dropped require_field
   # and safe_dump -- the Co-authored-by trailer for that is on the branch
   # commit per this repo's CLAUDE.md, not here.
-  # Still unfixed on ROCm/FastFlowLM main as of v1.0.14; drop once upstream
-  # fixes the throwing dump of a handler's streamed chunk and response body,
-  # the status mapping, model substitution, leaking exception text, reporting
-  # the no-model sentinel in /api/ps, classifying /api/chat decode faults as
-  # client errors, /api/ps not listing the served embedding model, a
-  # pre-accept reset killing the accept loop, answering a malformed
-  # model_list.json entry as a
-  # client error, ignoring a prefill cancel in Qwen3_5_Omni::insert and in the
-  # /api/generate and /api/chat handlers, erasing a cancel that lands before a
-  # streaming handler starts, exiting on a model_list.json entry with no
-  # `files`, answering a pre-token cancel of non-streaming /api/chat with an
-  # empty completion, a prefill cancel of non-streaming /v1/completions with a
-  # JSON null, ignoring /v1/embeddings' prompt_name and task_type, and
-  # /api/cancel cancelling itself instead of its target;
-  # and leaving a truncated /api/generate or /api/chat stream instead of an
-  # error when generate() fails after the first chunk (this repo's #199), and
-  # racing libc's shared static struct tm in the served time formatting
-  # (#197). (An insert() failure is pre-stream in all four handlers, so it
-  # keeps the unchanged HTTP 4xx/5xx path.) v1.0.9 fixed the NPU-lock leak,
-  # streaming /api/chat's double insert, the unlocked /v1/completions,
-  # releasing the lock before a handler is done with the engine, and ignoring
-  # a client disconnect outside /v1/chat/completions, which this series
-  # carried before. v1.0.10 clears the serving tag and prompt cache before a
-  # model swap, sizes prefill chunks per model, and ends a /v1 stream that
-  # fails after its first chunk with an error event; the series is rebased
-  # onto those. v1.0.11 validates the /v1 handlers' messages and prompt, and
-  # adds the System One routes and the prefix cache; the series is rebased
-  # onto those. v1.0.12 releases a connection's slot through an idempotent
-  # release_connection(), also from the session destructor, which fixed the
-  # leak when a streaming client disconnects and replaced
-  # connection-slot-release.patch (#194); it also answers an unknown model on
-  # /v1/chat/completions and /v1/completions itself (see model-identity.patch).
-  # v1.0.13 hardens the server itself: http_guard.hpp refuses foreign
-  # browser origins and checks the required fields of /api/show,
-  # /api/generate, /api/chat and the embeddings routes (400 instead of
-  # undefined behavior), every error body goes through dump_error_body(),
-  # handler exceptions never escape into the I/O threads, a malformed JSON
-  # body is a 400, a failed prefill on /v1 answers an error, and a connection
-  # over the limit gets a 503 (ROCm/FastFlowLM#1003, #1014). It also moves
-  # the embedding model behind a per-request handler that honours `model` and
-  # `task` (#1005), and puts the chat engine behind flm::frontend. The series
-  # is rebased onto those: request-validation.patch is dropped as merged,
-  # embed-task-prompt.patch shrinks to the REST-field mapping (upstream reads
-  # only `task`, so prompt_name and task_type are folded onto it in
-  # handle_embeddings), model-identity drops its embeddings part,
-  # ps-loaded-models lists the per-request embedding tag (published for
-  # /api/ps by ps-serving-snapshot, since handle_embeddings holds
-  # embedding_mutex across a download), no-exception-text also covers
-  # Qwen2-VL's chat-template error text, cancel-client-disconnect keeps only
-  # the non-streaming /v1/completions prefill-cancel {} body of its
-  # /v1/completions hunks,
-  # cancel-queued-request parses the body at accept time with upstream's own
-  # 400 for bad JSON, and the patches that used safe_dump() call
-  # dump_error_body().
-  # v1.0.14 reworked the served error and chat paths: a failure is a chat_error
-  # value that each protocol writes in its own shape (chat_core.hpp,
-  # protocol_openai_chat.hpp), /v1/chat/completions runs on one shared
-  # run_chat_turn core, and model selection goes through resolve_model_load()
-  # (ROCm/FastFlowLM#1062, #1078, #1106). The series is rebased onto that:
-  # model-list-download-check.patch is dropped as merged, ps-serving-snapshot
-  # keeps the embedding tag and the unlocked-engine-pointer fix, no-exception-
-  # text now fixes upstream's exception_error for /v1/chat/completions instead
-  # of the per-handler catches upstream removed and also covers the new
-  # /v1/audio/transcriptions multipart catch, cancel-keep-early drops the reset
-  # in run_chat_turn's
-  # streaming arm, and cancel-queued-request-skip-load answers its
-  # /v1/chat/completions cancel through the sink.
+  # Still unfixed on ROCm/FastFlowLM main as of v1.0.16; drop once upstream
+  # fixes a /api/generate, /api/chat or /v1/completions request naming a
+  # non-chat model (whisper, d3, d1) loading llama3.2:1b under its tag, a
+  # per-request backend the family lacks being answered as a failed load,
+  # leaking exception text, /api/ps not listing the served embedding model,
+  # answering a malformed model_list.json entry as a client error, ignoring a
+  # prefill cancel in Qwen3_5_Omni::insert and in the /api/generate and
+  # /api/chat handlers, answering a pre-token cancel of non-streaming /api/chat
+  # with an empty completion, a prefill cancel of non-streaming /v1/completions
+  # with a JSON null, exiting on a model_list.json entry with no `files`,
+  # ignoring /v1/embeddings' prompt_name and task_type, /api/cancel cancelling
+  # itself instead of its target, a request cancelled while queued being
+  # unreachable by /api/cancel and loading its model first, racing libc's
+  # shared static struct tm in minja's strftime_now, and spinning on a
+  # persistent accept error.
+  # Dropped as merged in v1.0.16 (what to check in the v1.0.16 source):
+  #   - accept-loop-rearm.patch (#202): HttpSession's constructor passes `ec`
+  #     to set_option (server.cpp 188, 190) and the accept handler reads
+  #     socket.remote_endpoint(ec) (server.cpp 869), so a connection reset in
+  #     the accept queue no longer throws; the slot is released by an owns_slot_
+  #     flag and release_slot() from the session destructor (server.cpp 185,
+  #     207, 211), so the leak is gone, and the patch's catch around session
+  #     setup would double-release it.
+  #   - cancel-keep-early.patch (#201): v1.0.16 has no
+  #     cancellation_token->reset() anywhere; the per-request token is created
+  #     at accept (WebServer::handle_request) and completed with
+  #     cancellation_token->complete(), so a cancel that lands before a
+  #     streaming handler starts is no longer erased.
+  #   - chat-decode-fault.patch (#180) and stream-chat-generate.patch (#187):
+  #     the generate() and generate_with_prompt() catches of /api/generate and
+  #     /api/chat answer through EngineExceptionResponse, whose Stage::Engine
+  #     maps a decode fault to 500 server_error (error_model.hpp
+  #     exception_error), and streaming /api/chat runs insert() then generate().
+  #   - stream-error-body.patch (#199): HttpSession::abort_open_stream
+  #     (server.cpp 283) writes error_model::stream_abort_frames as the last
+  #     event of a stream that failed after its first chunk -- an error event
+  #     then [DONE] on OpenAI routes, one {"error": "<message>"} line on Ollama
+  #     routes, the string the old patch wrote -- and send_response and the
+  #     handler-exception paths of handle_request call it for a streaming
+  #     session.
+  #   - ps-serving-snapshot.patch (#184), chat half: handle_ps reads each chat
+  #     slot's published ps_entry under model_info_mutex (rest_handler.cpp
+  #     handle_ps), so it no longer reads auto_chat_engine or
+  #     current_model_tag unlocked; the embedding half moved into
+  #     ps-loaded-models.patch.
+  # v1.0.9 fixed the NPU-lock leak, streaming /api/chat's double insert, the
+  # unlocked /v1/completions, releasing the lock before a handler is done with
+  # the engine, and ignoring a client disconnect outside /v1/chat/completions.
+  # v1.0.12 releases a connection's slot through an idempotent
+  # release_connection(). v1.0.13 hardens the server itself: http_guard.hpp
+  # refuses foreign browser origins and checks the required fields of
+  # /api/show, /api/generate, /api/chat and the embeddings routes, every error
+  # body goes through dump_error_body(), a malformed JSON body is a 400, and the
+  # embedding model moves behind a per-request handler that honours `model` and
+  # `task`. v1.0.14 reworked the served error and chat paths: a failure is a
+  # chat_error value that each protocol writes in its own shape, and model
+  # selection goes through resolve_model_load(). v1.0.16 refactored the server
+  # again (ROCm/FastFlowLM server/http_server.hpp, server_routes.cpp,
+  # accelerator_queue.hpp, error_model.hpp, protocol_*.hpp: a typed error
+  # model with an integer status, a per-slot chat model inventory, an NPU/GPU
+  # request coordinator, Anthropic and Responses routes). The series is rebased
+  # onto it: the patches above are re-derived against those files, the dropped
+  # ones are listed above, and the patch order is the order they apply.
   # A bump that breaks any patch fails the build rather than silently losing it.
   patches = [
-    ./patches/server-error-handling.patch
-    ./patches/model-identity.patch
-    ./patches/no-exception-text.patch
-    ./patches/embed-task-prompt.patch
-    ./patches/ps-loaded-models.patch
-    ./patches/chat-decode-fault.patch
-    ./patches/stream-chat-generate.patch
-    ./patches/ps-serving-snapshot.patch
-    ./patches/accept-loop-rearm.patch
-    ./patches/cancel-client-disconnect.patch
-    ./patches/cancel-keep-early.patch
-    ./patches/qwen3-5-omni-prefill-cancel.patch
-    ./patches/accept-error-backoff.patch
-    ./patches/model-list-entry-validation.patch
-    ./patches/cancel-request-id.patch
-    ./patches/stream-error-body.patch
-    ./patches/thread-safe-localtime.patch
-    ./patches/cancel-queued-request.patch
-    ./patches/lm-config-throw.patch
-    ./patches/cancel-chat-nonstream.patch
-    ./patches/cancel-queued-request-skip-load.patch
     # Link libjpeg-turbo, libwebp's decoder, opus, ogg and vorbis from
     # nixpkgs instead of downloading and building pinned tarballs through
     # ExternalProject.
     ./patches/use-system-codecs.patch
+    ./patches/qwen3-5-omni-prefill-cancel.patch
+    ./patches/thread-safe-localtime.patch
+    ./patches/accept-error-backoff.patch
+    ./patches/lm-config-throw.patch
+    ./patches/model-identity.patch
+    ./patches/model-list-entry-validation.patch
+    ./patches/embed-task-prompt.patch
+    ./patches/ps-loaded-models.patch
+    ./patches/cancel-request-id.patch
+    ./patches/cancel-queued-request.patch
+    ./patches/cancel-client-disconnect.patch
+    ./patches/cancel-chat-nonstream.patch
+    ./patches/cancel-queued-request-skip-load.patch
+    ./patches/no-exception-text.patch
+    ./patches/server-error-handling.patch
   ];
 
   cargoDeps = rustPlatform.importCargoLock {

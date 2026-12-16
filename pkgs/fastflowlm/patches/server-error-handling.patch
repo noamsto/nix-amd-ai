@@ -1,51 +1,14 @@
-diff --git a/src/server/server.cpp b/src/server/server.cpp
---- a/src/server/server.cpp
-+++ b/src/server/server.cpp
-@@ -583,8 +583,12 @@ void HttpSession::send_chunk_data(const json& data, bool is_final) {
-             chunk_content = data_str;
-         }
-     } else {
--        // Regular JSON object, format for Ollama compatibility
--        chunk_content = data.dump() + "\n";
-+        // Regular JSON object, format for Ollama compatibility. A chunk can
-+        // carry a handler's own non-UTF-8 error text, and this runs outside
-+        // process_task's try/catch, so a plain .dump() throw here is caught
-+        // only by the blanket per-I/O-thread catch in WebServer::start(),
-+        // dropping the chunk and the rest of the stream with no response.
-+        chunk_content = dump_error_body(data) + "\n";
-     }
-     
-     // std::cout << "Chunk: " << chunk_content;
-@@ -881,12 +885,15 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
-             http::status status = http::status::ok;
+diff --git a/src/server/server_routes.cpp b/src/server/server_routes.cpp
+--- a/src/server/server_routes.cpp
++++ b/src/server/server_routes.cpp
+@@ -382,8 +382,8 @@ std::unique_ptr<WebServer> create_lm_server(model_list& models, ModelDownloader&
+             }
  
-             // An OpenAI style error carries its HTTP status as error.code: 400, 404, 500, ...
--            if (response_data.contains("error") &&
--                response_data["error"].contains("code") &&
--                response_data["error"]["code"].is_number_integer())
--            {
--                int code = response_data["error"]["code"].get<int>();
--
-+            // `code` can also be a STRING ("missing_required_parameter",
-+            // "invalid_value") or absent entirely; only a numeric code is
-+            // trusted, anything else defaults to 400.
-+            if (response_data.contains("error")) {
-+                const json& err = response_data["error"];
-+                int code = 400;
-+                if (err.is_object() && err.contains("code") && err["code"].is_number_integer()) {
-+                    code = err["code"].get<int>();
-+                }
-                 if (code >= 400 && code <= 599) {
-                     status = static_cast<http::status>(code);
-                 }
-@@ -910,7 +917,9 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
-                 response_ref.set(http::field::content_type, "text/plain; charset=utf-8");
+             if (!request_json.contains("request_id")) {
+-                json error_response = {{"error", "request_id is required"}};
+-                send_response(error_response);
++                // a bare-string error has no code to map to a status, and would answer 200
++                send_response(flm::error_model::make_error(400, "request_id is required", "request_id"));
+                 return;
              }
-             else {
--                response_ref.body() = response_data.dump();
-+                // response_data can be a handler's own {"error": e.what()} body,
-+                // and e.what() is not guaranteed valid UTF-8.
-+                response_ref.body() = dump_error_body(response_data);
-                 response_ref.set(http::field::content_type, "application/json");
-             }
-             response_ref.prepare_payload();
+ 

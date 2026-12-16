@@ -1,12 +1,21 @@
 diff --git a/src/server/server.cpp b/src/server/server.cpp
 --- a/src/server/server.cpp
 +++ b/src/server/server.cpp
-@@ -766,7 +766,24 @@ void WebServer::do_accept() {
-                 }
+@@ -817,6 +817,8 @@ void WebServer::register_handler(const std::string& method, const std::string& p
+ void WebServer::do_accept() {
+     acceptor.async_accept(ioc,
+         [this](beast::error_code ec, tcp::socket socket) {
++            // remote_endpoint(ec) below reuses ec, so keep the accept result.
++            const bool accept_failed = static_cast<bool>(ec);
+             if (!ec && running) {
+                 const auto remote = socket.remote_endpoint(ec);
+                 if (!ec) header_print("🔗 ", "TCP connection established - Remote: " << remote);
+@@ -831,7 +833,24 @@ void WebServer::do_accept() {
+                 session->start();
              }
              if (running) {
 -                do_accept();
-+                if (ec) {
++                if (accept_failed) {
 +                    // A persistent accept error -- EMFILE/ENFILE once the
 +                    // process runs out of file descriptors -- fails again the
 +                    // instant the next async_accept is armed, so re-arming

@@ -1,9 +1,9 @@
 diff --git a/src/server/embedding_handler.cpp b/src/server/embedding_handler.cpp
 --- a/src/server/embedding_handler.cpp
 +++ b/src/server/embedding_handler.cpp
-@@ -6,6 +6,63 @@
- #include "rest_handler.hpp"
- #include "http_guard.hpp"
+@@ -9,6 +9,60 @@
+ #include <bit>
+ #include <limits>
  
 +// The names a request may give a task prompt in "prompt_name", or its alias
 +// "task_type", and the "task" each one stands for. The embedding provider
@@ -27,11 +27,8 @@ diff --git a/src/server/embedding_handler.cpp b/src/server/embedding_handler.cpp
 +// rather than embedded under a substitute. Leaves task empty when neither field is sent, so a
 +// request that names its task only per input item is untouched.
 +static std::optional<json> resolve_task_prompt(const json& request, std::string& task) {
-+    const auto invalid = [](const std::string& field, const std::string& message) {
-+        return json{{"error", {{"message", message},
-+                               {"type", "invalid_request_error"},
-+                               {"param", field},
-+                               {"code", "invalid_value"}}}};
++    const auto invalid = [](const std::string& field, const std::string& message) -> json {
++        return flm::http_guard::error_body(message, 400, field);
 +    };
 +    std::string accepted;
 +    for (const auto& alias : kTaskAliases) accepted += (accepted.empty() ? "" : ", ") + std::string(alias.first);
@@ -65,7 +62,7 @@ diff --git a/src/server/embedding_handler.cpp b/src/server/embedding_handler.cpp
  ///@brief Ensure the embed model is loaded
  ///@param model_tag the model tag
  void RestHandler::ensure_embed_model_loaded(const std::string& model_tag) {
-@@ -58,6 +115,11 @@ void RestHandler::handle_embeddings(const json& request,
+@@ -78,6 +132,11 @@ void RestHandler::handle_embeddings(const json& request,
              return;
          }
          if (cancelled()) throw EmbeddingCancelled();
@@ -76,8 +73,8 @@ diff --git a/src/server/embedding_handler.cpp b/src/server/embedding_handler.cpp
 +        }
          std::lock_guard lock(embedding_mutex);
          std::string model = request.at("model");
-         const auto& input = request.at("input");
-@@ -71,6 +133,10 @@ void RestHandler::handle_embeddings(const json& request,
+         const json inputs = input.is_array() ? input : json::array({input});
+@@ -90,6 +149,10 @@ void RestHandler::handle_embeddings(const json& request,
          for (size_t i = 0; i < inputs.size(); ++i) {
              if (cancelled()) throw EmbeddingCancelled();
              item_request["input"] = inputs[i];
@@ -85,6 +82,6 @@ diff --git a/src/server/embedding_handler.cpp b/src/server/embedding_handler.cpp
 +                if (!item_request["input"].is_object()) item_request["input"] = json{{"text", inputs[i]}};
 +                item_request["input"]["task"] = task;
 +            }
-             auto result = auto_embedding_engine->embed(item_request, cancelled);
+             auto result = auto_embedding_engine->embed(item_request, cancelled, policy);
              prompt_tokens += result.prompt_tokens;
-             embedding_data.push_back({
+             json vector;
