@@ -1498,9 +1498,9 @@
                       enableLemonade = true;
                       enableROCm = false;
                       enableVulkan = true;
-                      lemonade.user = "noams";
+                      lemonade.user = "lemonade-test";
                     };
-                    users.users.noams = {
+                    users.users.lemonade-test = {
                       isNormalUser = true;
                       extraGroups = ["video" "render"];
                     };
