@@ -1,0 +1,1181 @@
+{
+ "records": {
+  "issue-oom": {
+   "tokens": 583,
+   "seconds": 60.8,
+   "answers": {
+    "kind": {
+     "options": [
+      "bug",
+      "docs",
+      "feature",
+      "question"
+     ],
+     "logits": [
+      1.554688,
+      -6.0625,
+      -5.75,
+      -5.59375
+     ],
+     "probs": [
+      0.998053,
+      0.000491,
+      0.000671,
+      0.000785
+     ],
+     "winner": "bug"
+    },
+    "priority": {
+     "options": [
+      "p0",
+      "p1",
+      "p2",
+      "p3"
+     ],
+     "logits": [
+      -1.796875,
+      -1.078125,
+      0.296875,
+      -5.625
+     ],
+     "probs": [
+      0.089374,
+      0.183384,
+      0.725298,
+      0.001944
+     ],
+     "winner": "p2"
+    },
+    "regression": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      1.320312,
+      -3.640625
+     ],
+     "probs": [
+      0.993042,
+      0.006958
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "issue-docs-port": {
+   "tokens": 477,
+   "seconds": 59.9,
+   "answers": {
+    "kind": {
+     "options": [
+      "bug",
+      "docs",
+      "feature",
+      "question"
+     ],
+     "logits": [
+      -3.421875,
+      1.8125,
+      -5.96875,
+      -5.71875
+     ],
+     "probs": [
+      0.005297,
+      0.993755,
+      0.000415,
+      0.000533
+     ],
+     "winner": "docs"
+    },
+    "priority": {
+     "options": [
+      "p0",
+      "p1",
+      "p2",
+      "p3"
+     ],
+     "logits": [
+      -6.15625,
+      -3.515625,
+      -0.972656,
+      -2.0625
+     ],
+     "probs": [
+      0.003948,
+      0.055355,
+      0.703973,
+      0.236724
+     ],
+     "winner": "p2"
+    },
+    "has_repro": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      1.242188,
+      -1.757812
+     ],
+     "probs": [
+      0.952574,
+      0.047426
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "issue-feature-npu": {
+   "tokens": 489,
+   "seconds": 52.8,
+   "answers": {
+    "kind": {
+     "options": [
+      "bug",
+      "docs",
+      "feature",
+      "question"
+     ],
+     "logits": [
+      -4.875,
+      -5.25,
+      1.539062,
+      -2.03125
+     ],
+     "probs": [
+      0.001589,
+      0.001092,
+      0.970015,
+      0.027303
+     ],
+     "winner": "feature"
+    },
+    "priority": {
+     "options": [
+      "p0",
+      "p1",
+      "p2",
+      "p3"
+     ],
+     "logits": [
+      -5.5,
+      -4.34375,
+      -1.375,
+      -0.0625
+     ],
+     "probs": [
+      0.003379,
+      0.01074,
+      0.209075,
+      0.776806
+     ],
+     "winner": "p3"
+    },
+    "effort": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3"
+     ],
+     "logits": [
+      -2.375,
+      -1.015625,
+      0.164062,
+      0.449219
+     ],
+     "probs": [
+      0.029062,
+      0.11316,
+      0.36815,
+      0.489628
+     ],
+     "winner": "3"
+    }
+   }
+  },
+  "issue-question-flags": {
+   "tokens": 343,
+   "seconds": 44.9,
+   "answers": {
+    "kind": {
+     "options": [
+      "bug",
+      "docs",
+      "feature",
+      "question"
+     ],
+     "logits": [
+      -4.03125,
+      -0.101562,
+      -0.980469,
+      2.078125
+     ],
+     "probs": [
+      0.001912,
+      0.097291,
+      0.040399,
+      0.860398
+     ],
+     "winner": "question"
+    },
+    "answerable_from_docs": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      0.988281,
+      0.789062
+     ],
+     "probs": [
+      0.549641,
+      0.450359
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "issue-security": {
+   "tokens": 618,
+   "seconds": 47.3,
+   "answers": {
+    "kind": {
+     "options": [
+      "bug",
+      "docs",
+      "feature",
+      "question"
+     ],
+     "logits": [
+      -3.578125,
+      -4.84375,
+      -1.851562,
+      -5.625
+     ],
+     "probs": [
+      0.142197,
+      0.040109,
+      0.799332,
+      0.018363
+     ],
+     "winner": "feature"
+    },
+    "priority": {
+     "options": [
+      "p0",
+      "p1",
+      "p2",
+      "p3"
+     ],
+     "logits": [
+      0.0625,
+      -3.921875,
+      -1.007812,
+      -5.21875
+     ],
+     "probs": [
+      0.731748,
+      0.013613,
+      0.250917,
+      0.003722
+     ],
+     "winner": "p0"
+    },
+    "severity": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "logits": [
+      -5.125,
+      -4.78125,
+      -3.671875,
+      -1.078125,
+      0.734375
+     ],
+     "probs": [
+      0.002413,
+      0.003403,
+      0.010319,
+      0.138072,
+      0.845793
+     ],
+     "winner": "4"
+    },
+    "security": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      1.429688,
+      -3.46875
+     ],
+     "probs": [
+      0.992597,
+      0.007403
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "issue-vague": {
+   "tokens": 384,
+   "seconds": 42.1,
+   "answers": {
+    "kind": {
+     "options": [
+      "bug",
+      "docs",
+      "feature",
+      "question"
+     ],
+     "logits": [
+      0.699219,
+      -5.90625,
+      -5.96875,
+      -5.09375
+     ],
+     "probs": [
+      0.994359,
+      0.001345,
+      0.001264,
+      0.003032
+     ],
+     "winner": "bug"
+    },
+    "has_repro": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      -2.25,
+      1.28125
+     ],
+     "probs": [
+      0.028436,
+      0.971564
+     ],
+     "winner": "false"
+    },
+    "needs_info": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      1.359375,
+      -2.625
+     ],
+     "probs": [
+      0.981736,
+      0.018264
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "pane-perm": {
+   "tokens": 425,
+   "seconds": 51.1,
+   "answers": {
+    "pane_state": {
+     "options": [
+      "blocked_permission",
+      "crashed",
+      "idle_done",
+      "waiting_input",
+      "working"
+     ],
+     "logits": [
+      1.523438,
+      -5.5625,
+      -5.5,
+      2.046875,
+      -3.078125
+     ],
+     "probs": [
+      0.370428,
+      0.00031,
+      0.00033,
+      0.625215,
+      0.003718
+     ],
+     "winner": "waiting_input"
+    },
+    "needs_human": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      1.476562,
+      -2.734375
+     ],
+     "probs": [
+      0.985384,
+      0.014616
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "pane-working": {
+   "tokens": 520,
+   "seconds": 49.9,
+   "answers": {
+    "pane_state": {
+     "options": [
+      "blocked_permission",
+      "crashed",
+      "idle_done",
+      "waiting_input",
+      "working"
+     ],
+     "logits": [
+      -5.15625,
+      -5.59375,
+      -2.28125,
+      -5.0625,
+      1.507812
+     ],
+     "probs": [
+      0.001243,
+      0.000803,
+      0.022041,
+      0.001366,
+      0.974547
+     ],
+     "winner": "working"
+    },
+    "needs_human": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      -3.09375,
+      0.984375
+     ],
+     "probs": [
+      0.016657,
+      0.983343
+     ],
+     "winner": "false"
+    },
+    "progress": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3"
+     ],
+     "logits": [
+      -3.296875,
+      -0.449219,
+      0.941406,
+      -0.265625
+     ],
+     "probs": [
+      0.009237,
+      0.159315,
+      0.640026,
+      0.191422
+     ],
+     "winner": "2"
+    }
+   }
+  },
+  "pane-question": {
+   "tokens": 384,
+   "seconds": 48.6,
+   "answers": {
+    "pane_state": {
+     "options": [
+      "blocked_permission",
+      "crashed",
+      "idle_done",
+      "waiting_input",
+      "working"
+     ],
+     "logits": [
+      -4.9375,
+      -5.59375,
+      -3.5,
+      2.40625,
+      -4.34375
+     ],
+     "probs": [
+      0.000643,
+      0.000334,
+      0.002709,
+      0.995148,
+      0.001165
+     ],
+     "winner": "waiting_input"
+    },
+    "needs_human": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      1.414062,
+      -3.5
+     ],
+     "probs": [
+      0.992711,
+      0.007289
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "pane-done": {
+   "tokens": 485,
+   "seconds": 55.2,
+   "answers": {
+    "pane_state": {
+     "options": [
+      "blocked_permission",
+      "crashed",
+      "idle_done",
+      "waiting_input",
+      "working"
+     ],
+     "logits": [
+      -5.28125,
+      -5.6875,
+      2.734375,
+      -5.34375,
+      -3.59375
+     ],
+     "probs": [
+      0.000329,
+      0.000219,
+      0.997361,
+      0.000309,
+      0.001781
+     ],
+     "winner": "idle_done"
+    },
+    "needs_human": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      -3.5625,
+      1.445312
+     ],
+     "probs": [
+      0.006641,
+      0.993359
+     ],
+     "winner": "false"
+    },
+    "success": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      1.554688,
+      -3.453125
+     ],
+     "probs": [
+      0.993359,
+      0.006641
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "pane-crash": {
+   "tokens": 461,
+   "seconds": 51.9,
+   "answers": {
+    "pane_state": {
+     "options": [
+      "blocked_permission",
+      "crashed",
+      "idle_done",
+      "waiting_input",
+      "working"
+     ],
+     "logits": [
+      -5.75,
+      1.742188,
+      -3.984375,
+      -5.375,
+      -4.5
+     ],
+     "probs": [
+      0.000554,
+      0.993471,
+      0.003237,
+      0.000806,
+      0.001933
+     ],
+     "winner": "crashed"
+    },
+    "cause": {
+     "options": [
+      "code_bug",
+      "memory",
+      "missing_file",
+      "network",
+      "permission"
+     ],
+     "logits": [
+      -3.859375,
+      1.257812,
+      -5.71875,
+      -5.625,
+      -5.8125
+     ],
+     "probs": [
+      0.005941,
+      0.991275,
+      0.000925,
+      0.001016,
+      0.000843
+     ],
+     "winner": "memory"
+    }
+   }
+  },
+  "pane-ambiguous": {
+   "tokens": 449,
+   "seconds": 81.9,
+   "answers": {
+    "pane_state": {
+     "options": [
+      "blocked_permission",
+      "crashed",
+      "idle_done",
+      "waiting_input",
+      "working"
+     ],
+     "logits": [
+      -5.46875,
+      -5.5625,
+      -3.65625,
+      -4.53125,
+      1.359375
+     ],
+     "probs": [
+      0.001071,
+      0.000975,
+      0.006558,
+      0.002734,
+      0.988662
+     ],
+     "winner": "working"
+    },
+    "needs_human": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      -2.921875,
+      1.554688
+     ],
+     "probs": [
+      0.011245,
+      0.988755
+     ],
+     "winner": "false"
+    },
+    "wasteful": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      -0.103516,
+      0.8125
+     ],
+     "probs": [
+      0.28577,
+      0.71423
+     ],
+     "winner": "false"
+    }
+   }
+  },
+  "ci-502": {
+   "tokens": 668,
+   "seconds": 102.7,
+   "answers": {
+    "failure": {
+     "options": [
+      "build_error",
+      "flaky",
+      "infra",
+      "test_failure"
+     ],
+     "logits": [
+      -3.1875,
+      1.117188,
+      -2.859375,
+      -5.1875
+     ],
+     "probs": [
+      0.01306,
+      0.967041,
+      0.018132,
+      0.001767
+     ],
+     "winner": "flaky"
+    },
+    "rerun": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      0.726562,
+      -1.96875
+     ],
+     "probs": [
+      0.936749,
+      0.063251
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "ci-test": {
+   "tokens": 633,
+   "seconds": 95.9,
+   "answers": {
+    "failure": {
+     "options": [
+      "build_error",
+      "flaky",
+      "infra",
+      "test_failure"
+     ],
+     "logits": [
+      -5.625,
+      -4.3125,
+      -5.875,
+      1.6875
+     ],
+     "probs": [
+      0.000665,
+      0.00247,
+      0.000518,
+      0.996348
+     ],
+     "winner": "test_failure"
+    },
+    "rerun": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      -3.28125,
+      1.046875
+     ],
+     "probs": [
+      0.01302,
+      0.986979
+     ],
+     "winner": "false"
+    },
+    "caused_by_change": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      1.0625,
+      -2.796875
+     ],
+     "probs": [
+      0.979354,
+      0.020646
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "ci-build": {
+   "tokens": 639,
+   "seconds": 85.9,
+   "answers": {
+    "failure": {
+     "options": [
+      "build_error",
+      "flaky",
+      "infra",
+      "test_failure"
+     ],
+     "logits": [
+      1.34375,
+      -5.34375,
+      -5.21875,
+      -5.4375
+     ],
+     "probs": [
+      0.996221,
+      0.001242,
+      0.001407,
+      0.001131
+     ],
+     "winner": "build_error"
+    },
+    "rerun": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      -3.71875,
+      1.085938
+     ],
+     "probs": [
+      0.008125,
+      0.991875
+     ],
+     "winner": "false"
+    },
+    "fix_effort": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3"
+     ],
+     "logits": [
+      -0.199219,
+      0.78125,
+      0.273438,
+      -1.921875
+     ],
+     "probs": [
+      0.183535,
+      0.489251,
+      0.294436,
+      0.032778
+     ],
+     "winner": "1"
+    }
+   }
+  },
+  "ci-infra": {
+   "tokens": 338,
+   "seconds": 96.1,
+   "answers": {
+    "failure": {
+     "options": [
+      "build_error",
+      "flaky",
+      "infra",
+      "test_failure"
+     ],
+     "logits": [
+      -1.046875,
+      -3.765625,
+      1.328125,
+      -5.4375
+     ],
+     "probs": [
+      0.084535,
+      0.005576,
+      0.908841,
+      0.001048
+     ],
+     "winner": "infra"
+    },
+    "caused_by_change": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      0.6875,
+      -0.074219
+     ],
+     "probs": [
+      0.681727,
+      0.318273
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "review-comment": {
+   "tokens": 406,
+   "seconds": 69.9,
+   "answers": {
+    "tone": {
+     "options": [
+      "friendly",
+      "hostile",
+      "neutral"
+     ],
+     "logits": [
+      -5.3125,
+      -5.34375,
+      0.269531
+     ],
+     "probs": [
+      0.003737,
+      0.003622,
+      0.992641
+     ],
+     "winner": "neutral"
+    },
+    "blocking": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      0.804688,
+      -2.421875
+     ],
+     "probs": [
+      0.961822,
+      0.038178
+     ],
+     "winner": "true"
+    },
+    "specificity": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3"
+     ],
+     "logits": [
+      -4.5,
+      -1.671875,
+      0.707031,
+      2.21875
+     ],
+     "probs": [
+      0.000973,
+      0.016449,
+      0.177536,
+      0.805042
+     ],
+     "winner": "3"
+    }
+   }
+  },
+  "release-notes": {
+   "tokens": 444,
+   "seconds": 78.2,
+   "answers": {
+    "breaking": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      1.328125,
+      -3.15625
+     ],
+     "probs": [
+      0.988842,
+      0.011158
+     ],
+     "winner": "true"
+    },
+    "impact_halo": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3"
+     ],
+     "logits": [
+      -4.59375,
+      -3.03125,
+      -0.523438,
+      1.078125
+     ],
+     "probs": [
+      0.002817,
+      0.013442,
+      0.165036,
+      0.818705
+     ],
+     "winner": "3"
+    },
+    "headline": {
+     "options": [
+      "breaking",
+      "feature",
+      "fix",
+      "perf"
+     ],
+     "logits": [
+      0.15625,
+      -2.125,
+      -3.21875,
+      0.636719
+     ],
+     "probs": [
+      0.363213,
+      0.037105,
+      0.012428,
+      0.587254
+     ],
+     "winner": "perf"
+    }
+   }
+  },
+  "doc-constraints": {
+   "tokens": 680,
+   "seconds": 66.5,
+   "answers": {
+    "allows_restart": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      -4.25,
+      0.863281
+     ],
+     "probs": [
+      0.00598,
+      0.99402
+     ],
+     "winner": "false"
+    },
+    "budget": {
+     "options": [
+      "128",
+      "20",
+      "45",
+      "50"
+     ],
+     "logits": [
+      -5.375,
+      -5.40625,
+      1.53125,
+      -5.25
+     ],
+     "probs": [
+      0.000998,
+      0.000968,
+      0.996903,
+      0.001131
+     ],
+     "winner": "45"
+    },
+    "clarity": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "logits": [
+      -4.75,
+      -3.0,
+      0.224609,
+      0.167969,
+      -1.484375
+     ],
+     "probs": [
+      0.003181,
+      0.018305,
+      0.460264,
+      0.434919,
+      0.083331
+     ],
+     "winner": "2"
+    }
+   }
+  },
+  "chat-sentiment": {
+   "tokens": 385,
+   "seconds": 47.5,
+   "answers": {
+    "sentiment": {
+     "options": [
+      "mixed",
+      "negative",
+      "positive"
+     ],
+     "logits": [
+      0.082031,
+      -4.96875,
+      0.746094
+     ],
+     "probs": [
+      0.33909,
+      0.002172,
+      0.658739
+     ],
+     "winner": "positive"
+    },
+    "complaint": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      0.378906,
+      -1.8125
+     ],
+     "probs": [
+      0.899475,
+      0.100525
+     ],
+     "winner": "true"
+    },
+    "satisfaction": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "logits": [
+      -4.5625,
+      -4.25,
+      -3.140625,
+      0.996094,
+      -0.65625
+     ],
+     "probs": [
+      0.003168,
+      0.00433,
+      0.01313,
+      0.821897,
+      0.157476
+     ],
+     "winner": "3"
+    }
+   }
+  }
+ },
+ "meta": {
+  "model": "Cloudflare/clef-2@0fe0dd34811ce7402715d7f37ea48ae3147394df",
+  "dtype": "bfloat16",
+  "device": "cpu",
+  "code": "joint_schema_model.py ClefModel.forward, unmodified; weights memory-mapped (see clefio.py)",
+  "host": "halo",
+  "cpu": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S",
+  "torch_threads": 16,
+  "torch": "2.15.0"
+ }
+}

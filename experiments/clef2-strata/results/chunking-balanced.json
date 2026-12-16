@@ -1,0 +1,22 @@
+{
+ "tier": "balanced",
+ "tokens": 2028,
+ "against": "--max-tokens 2048 (one chunk)",
+ "by_max_tokens": {
+  "2048": {
+   "bit_identical": true,
+   "min_cosine": 0.9999999999999998,
+   "max_abs_diff": 0.0
+  },
+  "256": {
+   "bit_identical": false,
+   "min_cosine": 0.5420952072421579,
+   "max_abs_diff": 35.29516887664795
+  },
+  "2027": {
+   "bit_identical": false,
+   "min_cosine": 0.9979225638869005,
+   "max_abs_diff": 0.6936655044555664
+  }
+ }
+}

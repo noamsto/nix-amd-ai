@@ -1,0 +1,81 @@
+{
+ "criterion": "K1b fires if median per-position cosine < 0.9 or > 25 % of channels have an RMS ratio outside [0.8, 1.25]",
+ "backbone": {
+  "tier": "balanced",
+  "env": {
+   "STRATA_HALO_Q4": "1"
+  },
+  "flags": [
+   "--kv",
+   "fp16",
+   "--max-ctx",
+   "8192",
+   "--max-tokens",
+   "2048",
+   "--ple-io",
+   "mmap"
+  ],
+  "ple": "clef-2-PLE-Q8_0.gguf",
+  "revision": "de14b9a636680a3e8466562c7bd8ef4c5e6d4deb"
+ },
+ "k1b_pass": true,
+ "records": {
+  "issue-docs-port": {
+   "positions": 477,
+   "cosine": {
+    "median": 0.9604052258377594,
+    "p05": 0.8391423990038286,
+    "min": 0.5332502537425364,
+    "last": 0.9812167267375697
+   },
+   "rel_l2": {
+    "median": 0.282531971683357,
+    "p95": 0.6086327995050369
+   },
+   "channel_rms_ratio": {
+    "median": 1.0069521984089351,
+    "p05": 0.9664632547827646,
+    "p95": 1.048665946370258
+   },
+   "channels_outside_0.8_1.25": 0.0
+  },
+  "issue-feature-npu": {
+   "positions": 489,
+   "cosine": {
+    "median": 0.9673890693319889,
+    "p05": 0.8255647806099106,
+    "min": 0.49949836148283006,
+    "last": 0.9853989680701982
+   },
+   "rel_l2": {
+    "median": 0.2576149983030265,
+    "p95": 0.5992620246833886
+   },
+   "channel_rms_ratio": {
+    "median": 0.9967393909282899,
+    "p05": 0.9606637779951946,
+    "p95": 1.036273648041882
+   },
+   "channels_outside_0.8_1.25": 0.0
+  },
+  "issue-oom": {
+   "positions": 583,
+   "cosine": {
+    "median": 0.9634094034206254,
+    "p05": 0.8581694034858801,
+    "min": 0.667648015571269,
+    "last": 0.9724027334089398
+   },
+   "rel_l2": {
+    "median": 0.2733953745787393,
+    "p95": 0.5423096870770575
+   },
+   "channel_rms_ratio": {
+    "median": 1.0008132298746562,
+    "p05": 0.9672735192200332,
+    "p95": 1.036233564783672
+   },
+   "channels_outside_0.8_1.25": 0.0
+  }
+ }
+}
