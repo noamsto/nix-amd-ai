@@ -1,0 +1,50 @@
+{
+ "host": "halo",
+ "label": "q8_0-vulkan",
+ "lemonade": {
+  "quiet_before": true,
+  "model": "Qwen4-35B-A3B-MTP",
+  "before": {
+   "completion_tokens": 192,
+   "wall_s": 4.67,
+   "decode_tok_s": 52.7,
+   "wall_tok_s": 41.1
+  },
+  "quiet_at_latency_start": true,
+  "quiet_at_latency_end": true,
+  "busy_before_during_sample": false,
+  "during": {
+   "completion_tokens": 192,
+   "wall_s": 8.04,
+   "decode_tok_s": 24.3,
+   "wall_tok_s": 23.9
+  },
+  "clef_requests_during": 5
+ },
+ "request": {
+  "tokens": 2028,
+  "questions": 5
+ },
+ "memory": {
+  "server_vmhwm_gib": 11.0,
+  "server_vmrss_gib": 11.0,
+  "gpu_delta_gib": {
+   "card1.mem_info_gtt_used": 0.0,
+   "card1.mem_info_vram_used": 0.0
+  }
+ },
+ "gpu_row": {
+  "label": "clef2-llama latency q8_0-vulkan",
+  "load_start": 2.84521484375,
+  "gate_waited_s": 0,
+  "gate_met": true,
+  "load_end": 2.4462890625
+ },
+ "total_ms": {
+  "p50": 1602.3,
+  "p95": 1635.2,
+  "min": 1591.1,
+  "max": 1638.8
+ },
+ "n": 30
+}
