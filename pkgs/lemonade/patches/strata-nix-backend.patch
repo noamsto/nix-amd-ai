@@ -1,42 +1,43 @@
---- a/CMakeLists.txt	2026-10-07 21:21:42.160451984 +0300
-+++ b/CMakeLists.txt	2026-10-07 21:21:58.339616601 +0300
-@@ -233,6 +233,7 @@
-     "vllm|vllm"
-     "thenoise|thenoise"
-     "ds4|ds4"
-+    "strata|strata"
-     "rocmfpx|rocmfpx"
-     "halogen|halogen"
-     "gufo|gufo"
---- a/src/cpp/include/lemon/backends/strata/strata.h	1970-01-01 02:00:00.000000000 +0200
-+++ b/src/cpp/include/lemon/backends/strata/strata.h	2026-10-07 21:21:54.721212418 +0300
-@@ -0,0 +1,54 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -226,6 +226,7 @@
+     "llamacpp-hrx|hrx"
+     "loom|loom"
+     "strata|strata"
++    "strata-nix|stratanix"
+     "whispercpp|whispercpp"
+     "moonshine|moonshine"
+     "kokoro|kokoro"
+--- a/src/cpp/include/lemon/backends/stratanix/stratanix.h
++++ b/src/cpp/include/lemon/backends/stratanix/stratanix.h
+@@ -0,0 +1,55 @@
 +#pragma once
 +
 +#include "lemon/backends/backend_descriptor.h"
 +
 +namespace lemon {
 +namespace backends {
-+namespace strata {
++namespace stratanix {
 +
-+// The strata backend descriptor (plain data). Strata (Niko1221/Strata) is a
++// The strata-nix backend descriptor (plain data). Strata (Niko1221/Strata) is a
 +// Qwen3.8-Flash-Next engine for Strix Halo. Nix builds it against TheRock ROCm
-+// and points strata.rocm_bin at a shim that starts the engine; lemonade spawns
-+// the shim as its subprocess and proxies requests, exactly like the ds4
-+// backend. Upstream publishes no binaries, so there is no managed install.
++// and points stratanix.rocm_bin at a shim that starts the engine; lemonade
++// spawns the shim as its subprocess and proxies requests. Separate from
++// upstream's `strata` recipe, which installs Strata's own release bundle and
++// accepts only catalog checkpoints. No managed install.
 +inline const BackendDescriptor descriptor = {
-+    /*recipe*/          "strata",
-+    /*display_name*/    "Strata (experimental)",
++    /*recipe*/          "strata-nix",
++    /*display_name*/    "Strata (Nix)",
 +    /*binary*/          "strata-lemond-shim",
-+    /*config_section*/  "",  // defaults to recipe
++    /*config_section*/  "stratanix",
 +    /*default_device*/  DEVICE_GPU,
 +    /*slot_policy*/     SlotPolicy::Standard,
 +    /*selectable_backend*/ false,  // rocm is the only variant; no option to declare
 +    /*uses_ctx_size*/   true,
 +    /*dynamic_models*/  false,
 +    /*options*/ {
-+        {"strata_args", "--strata-args", "", "ARGS",
-+         "Custom arguments to pass to the Strata shim", "Strata Options"},
++        {"stratanix_args", "--strata-nix-args", "", "ARGS",
++         "Custom arguments to pass to the Strata shim", "Strata (Nix) Options"},
 +    },
 +    /*support*/ {
 +        {"rocm", BackendTier::Experimental, BackendFormat::Native, {"linux"}, {{"amd_gpu", {"gfx1151"}}}, "Strata shim for AMD Strix Halo"},
@@ -47,6 +48,7 @@
 +    },
 +    /*supported_modes*/ {"chat"},
 +    /*required_checkpoints*/ {"main"},
++    /*optional_checkpoints*/ {},
 +    /*default_capabilities*/ {},
 +    /*web_display_name*/ "",
 +    /*rocm_channels*/   {},  // single rocm artifact, no stable/nightly channels
@@ -59,14 +61,13 @@
 +    /*bin_variants*/    {},
 +    /*config_extra*/    nlohmann::json::object(),
 +    /*streams_model_from_storage*/ true,
-+    /*containers*/ {},
 +};
 +
-+}  // namespace strata
++}  // namespace stratanix
 +}  // namespace backends
 +}  // namespace lemon
---- a/src/cpp/include/lemon/backends/strata/strata_server.h	1970-01-01 02:00:00.000000000 +0200
-+++ b/src/cpp/include/lemon/backends/strata/strata_server.h	2026-10-07 21:21:54.721212418 +0300
+--- a/src/cpp/include/lemon/backends/stratanix/stratanix_server.h
++++ b/src/cpp/include/lemon/backends/stratanix/stratanix_server.h
 @@ -0,0 +1,38 @@
 +#pragma once
 +
@@ -78,16 +79,16 @@
 +namespace lemon {
 +namespace backends {
 +
-+// Wraps the Strata shim (Niko1221/Strata on TheRock ROCm) as a lemonade
-+// backend. The shim starts the Strata engine and exposes an OpenAI-compatible
-+// HTTP server; lemonade spawns it as a subprocess and proxies requests, exactly
-+// like the other LLM backends. There is no managed install: strata.rocm_bin is
-+// pointed at the Nix-built shim.
-+class StrataServer : public WrappedServer {
++// Wraps the Nix-built Strata shim (Niko1221/Strata on TheRock ROCm) as a
++// lemonade backend. The shim starts the Strata engine and exposes an
++// OpenAI-compatible HTTP server; lemonade spawns it as a subprocess and proxies
++// requests, exactly like the other LLM backends. There is no managed install:
++// stratanix.rocm_bin is pointed at the shim.
++class StrataNixServer : public WrappedServer {
 +public:
 +    static InstallParams get_install_params(const std::string& backend, const std::string& version);
-+    StrataServer(const std::string& log_level, ModelManager* model_manager,
-+                 BackendManager* backend_manager);
++    StrataNixServer(const std::string& log_level, ModelManager* model_manager,
++                    BackendManager* backend_manager);
 +
 +    void load(const std::string& model_name, const ModelInfo& model_info,
 +              const RecipeOptions& options, bool do_not_upgrade = false) override;
@@ -97,20 +98,20 @@
 +    json responses(const json& request) override;
 +};
 +
-+namespace strata {
++namespace stratanix {
 +std::unique_ptr<WrappedServer> create(const BackendContext& ctx);
 +const BackendSpec* spec();
 +const BackendOps* ops();
-+constexpr uint32_t capabilities() { return capability_mask_of<StrataServer>(); }
-+}  // namespace strata
++constexpr uint32_t capabilities() { return capability_mask_of<StrataNixServer>(); }
++}  // namespace stratanix
 +
 +}  // namespace backends
 +}  // namespace lemon
---- a/src/cpp/server/backends/strata/strata_server.cpp	1970-01-01 02:00:00.000000000 +0200
-+++ b/src/cpp/server/backends/strata/strata_server.cpp	2026-10-07 21:39:16.155123188 +0300
+--- a/src/cpp/server/backends/stratanix/stratanix_server.cpp
++++ b/src/cpp/server/backends/stratanix/stratanix_server.cpp
 @@ -0,0 +1,161 @@
-+#include "lemon/backends/strata/strata_server.h"
-+#include "lemon/backends/strata/strata.h"
++#include "lemon/backends/stratanix/stratanix_server.h"
++#include "lemon/backends/stratanix/stratanix.h"
 +#include "lemon/backends/backend_registry.h"
 +#include "lemon/backends/backend_ops.h"
 +#include "lemon/backends/backend_utils.h"
@@ -134,11 +135,11 @@
 +// HttpClient's global_timeout: that global stays 0 so llama.cpp requests keep
 +// no request cutoff, and 0 here would mean "zero readiness attempts" and fail
 +// the load instantly (see noamsto/nix-amd-ai#63).
-+static constexpr long kStrataReadinessTimeoutSeconds = 3600;
++static constexpr long kStrataNixReadinessTimeoutSeconds = 3600;
 +
 +namespace {
 +
-+// Flags the shim consumes itself. Its argparse is last-wins, so a strata_args
++// Flags the shim consumes itself. Its argparse is last-wins, so a stratanix_args
 +// token naming one of these would override Lemonade's own model/host/port or
 +// the managed context instead of being rejected by the shim's tuning allow-list.
 +const std::set<std::string>& reserved_custom_arg_flags() {
@@ -152,22 +153,22 @@
 +
 +}  // namespace
 +
-+// No managed install: Nix builds strata-lemond-shim and points strata.rocm_bin
++// No managed install: Nix builds strata-lemond-shim and points stratanix.rocm_bin
 +// at it, and load() never calls install_backend(). Keep this non-null spec so
 +// the generic install/availability paths still resolve the external binary.
-+InstallParams StrataServer::get_install_params(const std::string& backend, const std::string& version) {
++InstallParams StrataNixServer::get_install_params(const std::string& backend, const std::string& version) {
 +    (void)backend;
 +    (void)version;
 +    throw std::runtime_error(
-+        "strata is not a managed backend; set strata.rocm_bin to the strata-lemond-shim path");
++        "strata-nix is not a managed backend; set stratanix.rocm_bin to the strata-lemond-shim path");
 +}
 +
-+StrataServer::StrataServer(const std::string& log_level, ModelManager* model_manager,
++StrataNixServer::StrataNixServer(const std::string& log_level, ModelManager* model_manager,
 +                           BackendManager* backend_manager)
 +    : WrappedServer("strata-lemond-shim", log_level, model_manager, backend_manager) {
 +}
 +
-+void StrataServer::load(const std::string& model_name, const ModelInfo& model_info,
++void StrataNixServer::load(const std::string& model_name, const ModelInfo& model_info,
 +                        const RecipeOptions& options, bool do_not_upgrade) {
 +    (void)do_not_upgrade;  // nothing to install/upgrade: the binary is externally supplied
 +
@@ -182,7 +183,7 @@
 +        }
 +    }
 +    if (gguf_path.empty() || !fs::exists(gguf_path)) {
-+        throw std::runtime_error("strata: no local GGUF found for model '" + model_name +
++        throw std::runtime_error("strata-nix: no local GGUF found for model '" + model_name +
 +                                 "' (checkpoint: " + model_info.checkpoint() + ")");
 +    }
 +
@@ -190,14 +191,14 @@
 +    const std::string backend = "rocm";
 +    device_type_ = DEVICE_GPU;
 +
-+    const std::string executable = BackendUtils::find_external_backend_binary("strata", backend);
++    const std::string executable = BackendUtils::find_external_backend_binary("strata-nix", backend);
 +    if (executable.empty()) {
 +        throw std::runtime_error(
-+            "strata: strata.rocm_bin is not set (or is not a path); point it at strata-lemond-shim");
++            "strata-nix: stratanix.rocm_bin is not set (or is not a path); point it at strata-lemond-shim");
 +    }
 +
 +    const int ctx_size = options.get_option("ctx_size");
-+    const std::string strata_args = options.get_option("strata_args");
++    const std::string stratanix_args = options.get_option("stratanix_args");
 +
 +    port_ = choose_port();
 +
@@ -213,14 +214,14 @@
 +        args.push_back(std::to_string(ctx_size));
 +    }
 +
-+    if (!strata_args.empty()) {
++    if (!stratanix_args.empty()) {
 +        const std::string validation_error =
-+            validate_custom_args(strata_args, reserved_custom_arg_flags());
++            validate_custom_args(stratanix_args, reserved_custom_arg_flags());
 +        if (!validation_error.empty()) {
-+            throw std::invalid_argument("Invalid custom strata arguments:\n" + validation_error);
++            throw std::invalid_argument("Invalid custom strata-nix arguments:\n" + validation_error);
 +        }
-+        LOG(DEBUG, "Strata") << "Adding custom arguments: " << strata_args << std::endl;
-+        std::vector<std::string> custom_args = parse_custom_args(strata_args);
++        LOG(DEBUG, "Strata") << "Adding custom arguments: " << stratanix_args << std::endl;
++        std::vector<std::string> custom_args = parse_custom_args(stratanix_args);
 +        args.insert(args.end(), custom_args.begin(), custom_args.end());
 +    }
 +
@@ -237,36 +238,36 @@
 +
 +    const bool inherit_output = (log_level_ == "info") || (log_level_ == "debug");
 +    start_server(std::make_unique<NativeProcess>(ProcessOutput{inherit_output, true}), command,
-+                 kStrataReadinessTimeoutSeconds);
++                 kStrataNixReadinessTimeoutSeconds);
 +}
 +
-+json StrataServer::chat_completion(const json& request) {
++json StrataNixServer::chat_completion(const json& request) {
 +    return forward_request("/v1/chat/completions", request);
 +}
 +
-+json StrataServer::completion(const json& request) {
++json StrataNixServer::completion(const json& request) {
 +    return forward_request("/v1/completions", request);
 +}
 +
-+json StrataServer::responses(const json& request) {
++json StrataNixServer::responses(const json& request) {
 +    return forward_request("/v1/responses", request);
 +}
 +
-+namespace strata {
++namespace stratanix {
 +
 +std::unique_ptr<WrappedServer> create(const BackendContext& ctx) {
-+    return make_server<StrataServer>(ctx);
++    return make_server<StrataNixServer>(ctx);
 +}
 +
 +const BackendSpec* spec() {
-+    return make_spec<StrataServer>(descriptor);
++    return make_spec<StrataNixServer>(descriptor);
 +}
 +
 +const BackendOps* ops() {
 +    return default_backend_ops();
 +}
 +
-+}  // namespace strata
++}  // namespace stratanix
 +
 +}  // namespace backends
 +}  // namespace lemon

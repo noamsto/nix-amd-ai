@@ -236,7 +236,7 @@ Vanilla lemonade doesn't fit NixOS, so this flake patches it in-tree (see `pkgs/
 
 - The download SSE handler (`DownloadManager::stream`) treats a failed SSE write as a transient client disconnect rather than a cancel signal, so a backgrounded Tauri window doesn't kill an in-flight multi-GB download.
 - `will_install_therock()` returns false, so lemonade never fetches its TheRock ROCm runtime, whose libraries would shadow the Nix-built backends' own ([#57](https://github.com/noamsto/nix-amd-ai/issues/57)).
-- `strata-recipe.patch` adds a native `strata` recipe that starts the Strata shim backend ([#285](https://github.com/noamsto/nix-amd-ai/issues/285)).
+- `strata-nix-backend.patch` adds a `strata-nix` recipe that starts the Nix-built Strata shim backend ([#285](https://github.com/noamsto/nix-amd-ai/issues/285), [#416](https://github.com/noamsto/nix-amd-ai/issues/416)). It sits beside upstream's own `strata` recipe rather than replacing it; see [Opt-in Strata backend](#opt-in-strata-backend-strix-halo) for why.
 
 If `lemonade backends` reports a backend as `installed` but benchmarks report <5 t/s decode on a small model, you're on CPU — check that the matching `enable*` option is set and the host has been rebuilt.
 
@@ -384,7 +384,7 @@ Pick `ttmSizeGiB` by the largest model you actually intend to load, and don't se
 
 ### Opt-in Strata backend (Strix Halo)
 
-[Strata](https://github.com/Niko1221/Strata) (pinned v0.2.15 `c775728`, built against TheRock ROCm 7.14.1) is a Qwen3.8-Flash-Next engine for Strix Halo. The module serves it behind lemond through a native `strata` recipe carried as a small patch in `pkgs/lemonade`: lemond starts a small shim instead of `ds4-server`, so clients use lemond's normal API and load/unload. The model is listed as `user.Qwen3.8-Flash-Next-Strata` (option `modelName`) under lemond's "Strata (experimental)" recipe name; the recipe is its own, so the `ds4` recipe stays free for a real DeepSeek V4 model. Measurements: [first run and build](bench-logs/qwen38-flash-next-strata-2026-10-06/README.md), [quality](bench-logs/qwen38-flash-next-strata-quality-2026-10-07/README.md), the [soak](bench-logs/qwen38-flash-next-strata-soak-2026-10-08/README.md) and [v0.2.13 against v0.2.11 on the v31 file](bench-logs/qwen38-flash-next-strata-v0.2.13-2026-11-12/README.md) and [v0.2.15 against v0.2.13 on the v31 file](bench-logs/qwen38-flash-next-strata-v0.2.15-2026-11-16/README.md).
+[Strata](https://github.com/Niko1221/Strata) (pinned v0.2.15 `c775728`, built against TheRock ROCm 7.14.1) is a Qwen3.8-Flash-Next engine for Strix Halo. The module serves it behind lemond through a `strata-nix` recipe carried as a small patch in `pkgs/lemonade`: lemond starts a small shim, so clients use lemond's normal API and load/unload. The model is listed as `user.Qwen3.8-Flash-Next-Strata` (option `modelName`) under lemond's "Strata (Nix)" recipe name; the shim's binary path is `stratanix.rocm_bin` and its per-model arguments are `stratanix_args`. Measurements: [first run and build](bench-logs/qwen38-flash-next-strata-2026-10-06/README.md), [quality](bench-logs/qwen38-flash-next-strata-quality-2026-10-07/README.md), the [soak](bench-logs/qwen38-flash-next-strata-soak-2026-10-08/README.md) and [v0.2.13 against v0.2.11 on the v31 file](bench-logs/qwen38-flash-next-strata-v0.2.13-2026-11-12/README.md) and [v0.2.15 against v0.2.13 on the v31 file](bench-logs/qwen38-flash-next-strata-v0.2.15-2026-11-16/README.md).
 
 ```nix
 hardware.amd-npu = {
@@ -402,6 +402,8 @@ hardware.amd-npu = {
 - `profile = "defaults"` is Strata's setup defaults; `"fast"` is the maintainers' fast configuration and turns on bit-changing switches. Its quality was measured on one Strix Halo host (gfx1151, the September `UD-IQ4_XS` file) against a Q8_0 reference: mean KLD 0.0897 for `fast` versus 0.0920 for `defaults`, so `fast` was not worse there; the [quality bench](bench-logs/qwen38-flash-next-strata-quality-2026-10-07/) also has the measured speed difference, on that host only.
 - `contextSize` (default `131072`) is passed as `--max-context`; lemond's `ctx_size` for the model overrides it per load. `expertCache` (default `20000`) is an explicit expert-cache count, always paired with `--mmap-experts`; Strata's `auto` is rejected as unsafe on unified memory. `extraArgs` (default `[]`) is appended to the Strata command line; `--expert-cache` and `--max-context` are rejected there, so use the two options above. `vision.enable` (default `true`) serves image input and requires `vision.mmproj`; behind lemond, images must be sent as `data:` URLs.
 - `sampling` sets decoding defaults for requests that send none (Qwen's recommended thinking set by default); a request's own fields win. See [docs/strata.md](docs/strata.md).
+
+**Why not upstream's `strata` recipe.** Lemonade 2026.51.5 ships its own `strata` recipe (Strata v0.2.13), but it cannot serve this setup, so the flake keeps its own recipe under a non-colliding name. Upstream's recipe registers only its catalog ids and refuses a sharded custom checkpoint, so `Qwen3.8-Flash-Next-Strata` could not keep its name; it launches Strata's downloaded Python control bundle, where a `rocm_bin` override only swaps the engine binary; and it forbids `--pack`, `--native` and `--vision`, which the Nix-prepared pack, MTP runtime and vision path need. Hosts moving from the `strata` recipe need nothing beyond the rebuild: the module re-registers the model under `strata-nix` and drops the `strata.rocm_bin` key it seeded before. A per-model `strata_args` saved in `recipe_options.json` is no longer read; set `stratanix_args` instead.
 
 **Upgrading.** The default quant is now `UD-IQ4_XS-v31` (about 94 GB, not in the cache yet): fetch it before switching, or set `strata.quant = "UD-IQ4_XS"` to keep the September file; see [docs/strata.md](docs/strata.md).
 
@@ -553,7 +555,7 @@ What the wrapper does: runs the installer fetched at a pinned upstream commit (t
 
 ## Validation and benchmarking
 
-Verify that backends are correctly wired with `lemonade backends`; all AMD-applicable recipes should report `installed` (kokoro is intentionally skipped — Rust port, narrower use case). Illustrative output, not a captured run; versions follow this flake's pins for whisper-cpp, sd-cpp and llama.cpp's ROCm/Vulkan rows, and the `strata` row appears only with `hardware.amd-npu.strata.enable`:
+Verify that backends are correctly wired with `lemonade backends`; all AMD-applicable recipes should report `installed` (kokoro is intentionally skipped — Rust port, narrower use case; upstream's own `strata` recipe is also listed and is not `installed`, because this flake serves Strata through `strata-nix` and never downloads upstream's bundle). Illustrative output, not a captured run; versions follow this flake's pins for whisper-cpp, sd-cpp and llama.cpp's ROCm/Vulkan rows, and the `strata-nix` row appears only with `hardware.amd-npu.strata.enable`:
 
 ```
 Recipe              Backend     Status          Message/Version
@@ -566,7 +568,7 @@ sd-cpp              cpu         installed       <sd.cpp pin>
                     rocm        installed       <sd.cpp pin>
 whispercpp          cpu         installed       <whisper.cpp pin>
                     vulkan      installed       <whisper.cpp pin>
-strata              rocm        installed       -
+strata-nix          rocm        installed       -
 ```
 
 Quick image-gen smoke test:

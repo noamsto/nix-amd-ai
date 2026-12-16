@@ -40,7 +40,7 @@
     owner = "lemonade-sdk";
     repo = "lemonade";
     rev = "v${version}";
-    hash = "sha256-FQ8tUIwNZgSli62EIuy/zCYmbz3TocDjgv2jncv6b6E=";
+    hash = "sha256-YS4PFIu3/YQUSvk0Kle9vIAkCy+eaHPgl1MW1Ztjym0=";
   };
 
   web-app = callPackage ./web-app.nix {inherit src version;};
@@ -50,13 +50,15 @@ in stdenv.mkDerivation {
   pname = "lemonade";
   inherit version src;
 
-  # Native `strata` recipe: registers a Strata shim backend so a custom model
-  # with `recipe = "strata"` starts the shim, instead of taking over the
-  # `ds4` recipe and its real DeepSeek V4 models. A patch file rather than an
-  # inline substituteInPlace because it adds three source files plus a
-  # LEMON_BACKENDS entry. Drop once upstream ships a per-model custom backend
-  # (lemonade-sdk/lemonade#3583) or accepts this recipe. See noamsto/nix-amd-ai#285.
-  patches = [./patches/strata-recipe.patch];
+  # `strata-nix` recipe: registers the Nix-built Strata shim backend so a custom
+  # model with `recipe = "strata-nix"` starts the shim. Upstream's own `strata`
+  # recipe cannot replace it: it registers only its catalog ids (a sharded
+  # custom checkpoint is refused), launches its downloaded Python control
+  # bundle rather than a configurable binary, and forbids the --pack/--native/
+  # --vision flags our prepared pack and vision path need. A patch file rather
+  # than an inline substituteInPlace because it adds three source files plus a
+  # LEMON_BACKENDS entry. See noamsto/nix-amd-ai#285 and #416.
+  patches = [./patches/strata-nix-backend.patch];
 
   nativeBuildInputs = [
     cmake

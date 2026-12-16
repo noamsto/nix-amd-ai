@@ -1109,17 +1109,20 @@
               [ "$MAXCTX_REJECTED" = 1 ] || { echo "extraArgs --max-context was accepted"; exit 1; }
               [ "$NO_MMPROJ_REJECTED" = 1 ] || { echo "vision without mmproj was accepted"; exit 1; }
               [ -n "$TOPLEVEL" ] || { echo "option-on host did not evaluate"; exit 1; }
-              # The native strata recipe: its bin key is seeded, global_timeout
+              # The strata-nix recipe: its bin key is seeded, global_timeout
               # stays 0 (the backend carries its own readiness timeout), the ds4
-              # section is gone, and the custom model names the strata recipe.
+              # section is gone, upstream's strata section is left to upstream,
+              # and the custom model names the strata-nix recipe.
               jq -e '.global_timeout == 0' "$DEFAULTS" >/dev/null \
                 || { echo "strata forced global_timeout off 0"; exit 1; }
               jq -e 'has("ds4") | not' "$DEFAULTS" >/dev/null \
                 || { echo "ds4 section is still seeded"; exit 1; }
-              jq -e '.strata.rocm_bin | startswith("/etc/lemonade/backends/")' "$DEFAULTS" >/dev/null \
-                || { echo "strata.rocm_bin missing from defaults"; exit 1; }
-              printf '%s' "$CUSTOM_MODELS" | jq -e '."Qwen3.8-Flash-Next-Strata".recipe == "strata"' >/dev/null \
-                || { echo "custom model does not use the strata recipe"; exit 1; }
+              jq -e '.stratanix.rocm_bin | startswith("/etc/lemonade/backends/")' "$DEFAULTS" >/dev/null \
+                || { echo "stratanix.rocm_bin missing from defaults"; exit 1; }
+              jq -e 'has("strata") | not' "$DEFAULTS" >/dev/null \
+                || { echo "upstream's strata section is seeded"; exit 1; }
+              printf '%s' "$CUSTOM_MODELS" | jq -e '."Qwen3.8-Flash-Next-Strata".recipe == "strata-nix"' >/dev/null \
+                || { echo "custom model does not use the strata-nix recipe"; exit 1; }
 
               # Auto host (only enable + model): the defaults are the unit's
               # outputs and the pinned mmproj, and strata-prepare is rendered.
@@ -2242,7 +2245,7 @@
                   pkgs,
                   ...
                 }: let
-                  # A stub backend binary for the strata recipe: records the argv
+                  # A stub backend binary for the strata-nix recipe: records the argv
                   # lemond launched it with and answers the readiness probe, so the
                   # recipe can be exercised with no GPU.
                   stub = pkgs.writers.writePython3Bin "strata-stub" {flakeIgnore = ["E501"];} ''
@@ -2313,16 +2316,18 @@
 
                   # A config as a pre-existing host holds it: one module-managed key
                   # gone stale, one key only the user or web UI ever sets, and the
-                  # ds4.rocm_bin a previous generation seeded (whose /etc symlink
-                  # this one no longer defines). The user-only key is ctx_size rather
-                  # than host/port because lemond persists those two from its own
-                  # flags after the hook has run (main.cpp:82-99), so they would prove
-                  # nothing here.
+                  # ds4.rocm_bin and strata.rocm_bin a previous generation seeded
+                  # (the first names an /etc symlink this one no longer defines; the
+                  # second now belongs to upstream's strata recipe). The user-only
+                  # key is ctx_size rather than host/port because lemond persists
+                  # those two from its own flags after the hook has run
+                  # (main.cpp:82-99), so they would prove nothing here.
                   machine.succeed("mkdir -p /home/tester/.config/lemonade")
                   machine.succeed(
                       "printf '%s' "
                       "'{\"ctx_size\":8192,\"max_loaded_models\":1,\"llamacpp\":{\"args\":\"--stale\"},"
-                      "\"ds4\":{\"rocm_bin\":\"/etc/lemonade/backends/ds4-rocm\"}}'"
+                      "\"ds4\":{\"rocm_bin\":\"/etc/lemonade/backends/ds4-rocm\"},"
+                      "\"strata\":{\"rocm_bin\":\"/etc/lemonade/backends/strata-rocm\"}}'"
                       " > " + cfg
                   )
                   machine.succeed("chown -R tester:users /home/tester/.config")
@@ -2335,6 +2340,7 @@
                   machine.succeed("jq -e '.llamacpp.cpu_bin | startswith(\"/etc/lemonade/backends/\")' " + cfg)
                   machine.succeed("jq -e '.ctx_size == 8192' " + cfg)
                   machine.succeed("jq -e '.ds4.rocm_bin == null' " + cfg)
+                  machine.succeed("jq -e '.strata.rocm_bin == null' " + cfg)
                   machine.succeed("test $(stat -c %U " + cfg + ") = tester")
 
                   # No mode assertion: the same CLI-override save rewrites the file
@@ -2342,20 +2348,20 @@
                   # start. module-eval-lemonade-settings covers the hook's own
                   # mode handling, which is the part we control.
 
-                  # Second phase (AC2): a custom model with recipe = "strata"
-                  # must make lemond launch the binary named by strata.rocm_bin,
+                  # Second phase (AC2): a custom model with recipe = "strata-nix"
+                  # must make lemond launch the binary named by stratanix.rocm_bin,
                   # with no GPU. The stub is that binary.
                   machine.succeed("systemctl stop lemond")
                   machine.succeed("mkdir -p /home/tester/models")
                   machine.succeed("truncate -s 1M /home/tester/models/dummy.gguf")
                   machine.succeed(
-                      "jq '.[\"strata\"] = {\"rocm_bin\": \"/etc/strata-stub\"}' "
+                      "jq '.[\"stratanix\"] = {\"rocm_bin\": \"/etc/strata-stub\"}' "
                       + cfg + " > /tmp/strata-cfg.json && mv /tmp/strata-cfg.json " + cfg
                   )
                   machine.succeed(
                       "printf '%s' '{\"strata-test\": {\"checkpoint\": "
                       "\"/home/tester/models/dummy.gguf\", \"source\": \"local_path\", "
-                      "\"recipe\": \"strata\", \"labels\": [\"chat\"]}}' > "
+                      "\"recipe\": \"strata-nix\", \"labels\": [\"chat\"]}}' > "
                       "/home/tester/.config/lemonade/user_models.json"
                   )
                   machine.succeed("chown -R tester:users /home/tester/models /home/tester/.config")
@@ -2376,14 +2382,15 @@
                       "jq -e 'index(\"--port\") as $p | (.[$p+1] | tonumber) > 0' " + argv
                   )
 
-                  # A per-request strata_args must not override a flag the shim
+                  # A per-request stratanix_args must not override a flag the shim
                   # consumes itself (its argparse is last-wins): the backend
                   # rejects the reserved host/port/model/ctx flags before spawn.
                   machine.succeed("lemonade --port 13305 unload user.strata-test")
-                  machine.fail(
-                      "curl -fsS -X POST http://127.0.0.1:13305/api/v1/load "
+                  machine.succeed(
+                      "curl -sS -X POST http://127.0.0.1:13305/api/v1/load "
                       "-H 'Content-Type: application/json' "
-                      "-d '{\"model_name\":\"user.strata-test\",\"strata_args\":\"--host 0.0.0.0\"}'"
+                      "-d '{\"model_name\":\"user.strata-test\",\"stratanix_args\":\"--host 0.0.0.0\"}'"
+                      " | grep -F 'Invalid custom strata-nix arguments'"
                   )
                 '';
               };

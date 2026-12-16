@@ -40,7 +40,7 @@ inputs.nix-amd-ai.lib.modelCatalog {strata = config.hardware.amd-npu.strata;}
 
 Settings the module defaults (`modelName`, `contextSize`, `vision.enable`) may be omitted; the module renders `lemonade.customModels.*.labels` and `recipe_options.ctx_size` from the same function (`lib/model-catalog.nix`), so a client given the same settings cannot claim a capability the server lacks, or miss one it has. The flake's `model-catalog` check holds the two sides together. `GET /api/v1/models` carries the same labels at runtime, plus `max_context_window` for models from Lemonade's registry.
 
-**Timeout.** The `strata` backend carries its own fixed 1 h readiness timeout, so enabling Strata leaves lemond's `global_timeout` at 0 (no request cutoff) and `global_timeout` no longer changes the strata startup wait. vLLM still raises `global_timeout` to 3600 for its own startup wait.
+**Timeout.** The `strata-nix` backend carries its own fixed 1 h readiness timeout, so enabling Strata leaves lemond's `global_timeout` at 0 (no request cutoff) and `global_timeout` no longer changes the strata startup wait. vLLM still raises `global_timeout` to 3600 for its own startup wait.
 
 Unloading the model or stopping lemond ends the engine's whole process group within lemond's stop window.
 
