@@ -3,12 +3,13 @@
 Can the Strata engine run Clef 2's quantized backbone, with Cloudflare's BF16 `JointSchemaHead` on top, and still
 match the reference? This directory holds the scripts, the record set and the raw results behind
 [`docs/research/clef2-strata.md`](../../docs/research/clef2-strata.md). Nothing here is a flake output, and
-`pkgs/strata` is untouched.
+`pkgs/strata` is untouched. The engine patch has since moved to [`pkgs/clef2/`](../../pkgs/clef2/), whose
+`clef2-service` package serves these decisions ([`pkgs/clef2/README.md`](../../pkgs/clef2/README.md)).
 
 | File | What it is |
 |---|---|
-| `strata-hidden.patch` | Against `Niko1221/Strata@3f72fa28` (v0.2.29, the flake's `strata-q4lite`): `Q4Engine::last_hidden()` and a `--hidden FILE\|-` mode that writes the final hidden state of every position (the LM head's input) as f32 |
-| `engine.nix` | The flake's `strata-q4lite` with that patch |
+| [`strata-hidden.patch`](../../pkgs/clef2/strata-hidden.patch) (in `pkgs/clef2/`) | Against `Niko1221/Strata@3f72fa28` (v0.2.29, the flake's `strata-q4lite`): `Q4Engine::last_hidden()` and a `--hidden FILE\|-` mode that writes the final hidden state of every position (the LM head's input) as f32 |
+| `engine.nix` | The flake's `strata-q4lite` with that patch (`clef2-service.engine`) |
 | `shell.nix` | CPU Python: torch 2.15, transformers 5.27.1 (first with `qwen4_moe`), tiktoken, xgrammar |
 | `records.jsonl` | 20 SystemOne request bodies, 55 questions (25 choice, 8 score, 22 noul), written before any model ran |
 | `clefio.py` | Snapshots, tokenizer check, zero-copy BF16 loader, head loader, scoring |

@@ -260,6 +260,7 @@
             # make lemonade's derivation follow the consumer's nixpkgs (#328).
             whisper-cpp-cpu = pinned.whisper-cpp;
             stable-diffusion-cpp-cpu = pinned.stable-diffusion-cpp;
+            strata-q4lite = pinned.callPackage ./pkgs/strata/q4lite.nix {};
           in {
             inherit xrt xrt-plugin-amdxdna xrt-combined fastflowlm llama-cpp-cpu llama-cpp-vulkan llama-cpp-vulkan-unsloth llama-cpp-rocm llama-cpp-rocm-gsqhalo;
             inherit whisper-cpp-vulkan stable-diffusion-cpp-rocm stable-diffusion-cpp-vulkan;
@@ -269,7 +270,8 @@
             strata = pinned.callPackage ./pkgs/strata {};
             # The Qwen4 engine program from the v0.2.29 tree; engine only, no lemond wiring.
             strata-qwen4 = pinned.callPackage ./pkgs/strata/qwen4.nix {};
-            strata-q4lite = pinned.callPackage ./pkgs/strata/q4lite.nix {};
+            inherit strata-q4lite;
+            clef2-service = pinned.callPackage ./pkgs/clef2 {inherit strata-q4lite;};
             lemonade = pinned.callPackage ./pkgs/lemonade {
               inherit fastflowlm llama-cpp-cpu llama-cpp-vulkan llama-cpp-rocm;
               inherit whisper-cpp-vulkan stable-diffusion-cpp-rocm stable-diffusion-cpp-vulkan;
@@ -379,6 +381,7 @@
           };
           stable-diffusion-cpp-vulkan = withOwnVulkanDriver pkgs (pkgs.stable-diffusion-cpp.override {vulkanSupport = true;});
           libwebsockets = pkgs.libwebsockets;
+          strata-q4lite = pkgs.callPackage ./pkgs/strata/q4lite.nix {};
           lemonade = pkgs.callPackage ./pkgs/lemonade {
             inherit fastflowlm llama-cpp-vulkan llama-cpp-rocm libwebsockets;
             inherit whisper-cpp-vulkan stable-diffusion-cpp-rocm stable-diffusion-cpp-vulkan;
@@ -402,7 +405,9 @@
           strata = pkgs.callPackage ./pkgs/strata {};
           # The Qwen4 engine program from the v0.2.29 tree; engine only, no lemond wiring.
           strata-qwen4 = pkgs.callPackage ./pkgs/strata/qwen4.nix {};
-          strata-q4lite = pkgs.callPackage ./pkgs/strata/q4lite.nix {};
+          inherit strata-q4lite;
+          # Clef 2 decisions (pkgs/clef2/README.md); not built by CI (the engine needs the TheRock SDK).
+          clef2-service = pkgs.callPackage ./pkgs/clef2 {inherit strata-q4lite;};
           lemond-unit = lemondUnit;
           ds4-server-unit = ds4ServerUnit;
         };
@@ -2589,6 +2594,13 @@
               grep -q 'StateDirectory=ds4' "$unit" || { echo "missing StateDirectory"; exit 1; }
               grep -q 'ConditionPathExists=/var/lib/ds4/DeepSeek-V4-Flash.gguf' "$unit" \
                 || { echo "missing ConditionPathExists on the model"; exit 1; }
+              touch $out
+            '';
+
+            # server.py's HTTP, validation, queueing, duty-cycle and idle-unload logic against a fake backend.
+            clef2-server-test = pkgs.runCommand "clef2-server-test" {nativeBuildInputs = [pkgs.python3];} ''
+              cp ${./pkgs/clef2}/{server.py,check.py,test_server.py,sample-request.json} .
+              python3 test_server.py
               touch $out
             '';
 
