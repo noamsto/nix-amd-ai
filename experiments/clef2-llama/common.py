@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 import urllib.request
 from pathlib import Path
 
@@ -18,8 +19,6 @@ def load_records() -> list[dict]:
 
 def systemone(record: dict, url: str = URL) -> tuple[dict, float]:
     """POST one record body verbatim; returns (response, wall seconds)."""
-    import time
-
     body = {key: record[key] for key in ("model", "state", "questions")}
     request = urllib.request.Request(f"{url}/v1/systemone", json.dumps(body).encode(), {"Content-Type": "application/json"})
     start = time.perf_counter()

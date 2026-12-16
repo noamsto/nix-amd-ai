@@ -26,7 +26,6 @@ import common
 
 LOAD_GATE = 4.0
 LEMONADE = "http://localhost:13305"
-STRATA_BENCH = common.STRATA / "bench.py"
 
 
 def latency_record(target: int = 2000) -> dict:
