@@ -1,7 +1,7 @@
 diff --git a/src/include/model_list.hpp b/src/include/model_list.hpp
 --- a/src/include/model_list.hpp
 +++ b/src/include/model_list.hpp
-@@ -198,6 +198,13 @@ class model_list {
+@@ -202,6 +202,13 @@ class model_list {
                  if (!models.contains(model_type) || models.at(model_type).empty()) {
                      return new_tag;
                  }
@@ -18,51 +18,28 @@ diff --git a/src/include/model_list.hpp b/src/include/model_list.hpp
 diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 --- a/src/server/rest_handler.cpp
 +++ b/src/server/rest_handler.cpp
-@@ -745,7 +745,15 @@ RestHandler::ModelLoad RestHandler::ensure_model_loaded(const std::string& model
-     // rectify_model_tag() indexes config by type: only safe for a supported tag.
-     std::string ensure_tag = supported_models.cut_tag(model_tag);
-     if (supported_models.is_model_supported(ensure_tag)) {
--        ensure_tag = supported_models.rectify_model_tag(ensure_tag);
-+        // rectify_model_tag() throws on a malformed size map, so answer it as a
-+        // load fault here, before anything is unloaded.
-+        try {
-+            ensure_tag = supported_models.rectify_model_tag(ensure_tag);
-+        }
-+        catch (const std::exception& e) {
-+            header_print("ERROR", "model '" + ensure_tag + "' has a malformed model-list entry: " + std::string(e.what()));
-+            return ModelLoad::LoadFailed;
-+        }
-     }
-     // "model-faker" is the sentinel for `flm serve` started without a chat model,
-     // and the handlers default `model` to current_model_tag -- so a request naming
-@@ -777,6 +785,30 @@ RestHandler::ModelLoad RestHandler::ensure_model_loaded(const std::string& model
-         auto [info_tag, info] = supported_models.get_model_info(ensure_tag);
-         embedding = is_embedding_model(info);  // an extension's embedding entry has its own family
-         family = info["details"]["family"];
+@@ -716,6 +716,24 @@ RestHandler::ChatModel* RestHandler::ensure_model_loaded(const std::string& mode
+     const auto& requested_backend = request_backend.empty() ? backend : request_backend;
+     try {
+         auto plan = resolve_model_load(supported_models.rectify_model_tag(model_tag), supported_models, requested_backend);
 +        // A chat entry must declare the files that make up the model, including
 +        // config.json: get_missing_files() swallows a missing or non-array
 +        // `files` and reports nothing missing, so without this an entry for a
 +        // model that is not on disk is treated as downloaded and the load
-+        // reaches LM_Config::_load_json's exit(1). Refuse it here instead, still
-+        // before anything is unloaded. The non-chat families are refused just
-+        // below, so their entries are not validated here.
-+        if (!embedding && family != "whisper-v3" && family != "embed-gemma" && family != "d3") {
-+            if (!info.contains("files") || !info["files"].is_array() || info["files"].empty()) {
++        // reaches LM_Config::_load_json. Refuse it here instead, before
++        // anything is unloaded.
++        {
++            const auto files = plan.info.find("files");
++            if (files == plan.info.end() || !files->is_array() || files->empty()) {
 +                throw std::runtime_error("missing or empty 'files' array");
 +            }
 +            bool has_config_json = false;
-+            for (const auto& file : info["files"]) {
-+                if (!file.is_string()) {
-+                    throw std::runtime_error("non-string entry in 'files'");
-+                }
-+                if (file.get<std::string>() == "config.json") {
-+                    has_config_json = true;
-+                }
++            for (const auto& file : *files) {
++                if (!file.is_string()) throw std::runtime_error("non-string entry in 'files'");
++                if (file.get<std::string>() == "config.json") has_config_json = true;
 +            }
-+            if (!has_config_json) {
-+                throw std::runtime_error("'files' does not list config.json");
-+            }
++            if (!has_config_json) throw std::runtime_error("'files' does not list config.json");
 +        }
-     }
-     catch (const std::exception& e) {
-         header_print("ERROR", "model '" + ensure_tag + "' has a malformed model-list entry: " + std::string(e.what()));
+         auto slot = [&] { return flm::residency::slot_for(max_loaded_models, flm::backend::device_for_backend(plan.selection.backend)); };
+         auto hit = [&]() -> ChatModel* {
+             auto index = slot();

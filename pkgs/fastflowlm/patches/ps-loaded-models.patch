@@ -1,66 +1,74 @@
+diff --git a/src/server/embedding_handler.cpp b/src/server/embedding_handler.cpp
+--- a/src/server/embedding_handler.cpp
++++ b/src/server/embedding_handler.cpp
+@@ -63,6 +63,20 @@ static std::optional<json> resolve_task_prompt(const json& request, std::string&
+     return std::nullopt;
+ }
+ 
++///@brief Publish the embedding model tag that /api/ps lists
++///@param tag the loaded embedding tag, or empty when none is loaded
++void RestHandler::publish_serving_embedding_tag(std::string tag) {
++    std::lock_guard<std::mutex> lock(serving_embedding_mutex);
++    serving_embedding_tag = std::move(tag);
++}
++
++///@brief Snapshot the embedding model tag that /api/ps lists
++///@return the loaded embedding tag, or empty when none is loaded
++std::string RestHandler::serving_embedding_tag_snapshot() const {
++    std::lock_guard<std::mutex> lock(serving_embedding_mutex);
++    return serving_embedding_tag;
++}
++
+ ///@brief Ensure the embed model is loaded
+ ///@param model_tag the model tag
+ void RestHandler::ensure_embed_model_loaded(const std::string& model_tag) {
+@@ -89,11 +103,13 @@ void RestHandler::ensure_embed_model_loaded(const std::string& model_tag) {
+     // construction/load leaves no engine or tag, so the next request retries.
+     auto_embedding_engine.reset();
+     current_embedding_tag.clear();
++    publish_serving_embedding_tag("");
+     auto* device = utils::require_npu_device(npu_device_inst, power_mode);
+     auto engine = get_auto_embedding_model(info, device);
+     engine->load_model(supported_models.get_model_path(tag), info, preemption);
+     auto_embedding_engine = std::move(engine);
+     current_embedding_tag = tag;
++    publish_serving_embedding_tag(tag);
+ }
+ 
+ ///@brief Handle the embeddings request
 diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
 --- a/src/server/rest_handler.cpp
 +++ b/src/server/rest_handler.cpp
-@@ -1429,25 +1429,44 @@ void RestHandler::handle_ps(const json& request,
-             tag = current_model_tag;
-             backend_id = loaded_backend;
+@@ -1837,6 +1837,14 @@ void RestHandler::handle_ps(const json& request,
+                 if (record) entries.push_back(record->ps_entry);
+             }
          }
--        auto info = supported_models.get_model_info(tag).second;
--        auto& details = info["details"];
--        if (!backend_id.empty()) {
--            details["backend"] = backend_id;
--            if (const auto device = flm::backend::device_for_backend(backend_id); !device.empty()) {
--                details["device"] = device;
--            }
--        }
--        json response = {
--            {"models", json::array({
--                {
--                    {"name", tag},
--                    {"model", tag},
--                    {"size", info["size"]},
--                    {"details", details},
--                    {"expires_at", expires_at},
-+        json models = json::array();
-+        // The tag is the "model-faker" sentinel with no chat model loaded, and
-+        // still is while the first load runs (the engine is set before the
-+        // tag); rectify_model_tag() is only safe for a supported tag.
-+        if (auto_chat_engine && supported_models.is_model_supported(tag)) {
-+            auto info = supported_models.get_model_info(tag).second;
-+            auto& details = info["details"];
-+            if (!backend_id.empty()) {
-+                details["backend"] = backend_id;
-+                if (const auto device = flm::backend::device_for_backend(backend_id); !device.empty()) {
-+                    details["device"] = device;
-                 }
--            })}
--        };
-+            }
-+            models.push_back({
-+                {"name", tag},
-+                {"model", tag},
-+                {"size", info["size"]},
-+                {"details", details},
-+                {"expires_at", expires_at},
-+            });
-+        }
-+        // Like Ollama, /api/ps lists every loaded model, embedding included.
-+        std::string embedding_tag;
-+        {
-+            std::lock_guard lock(embedding_mutex);
-+            embedding_tag = current_embedding_tag;
-+        }
-+        if (!embedding_tag.empty()) {
++        // Like Ollama, /api/ps lists every loaded model, embedding included. The
++        // snapshot, not current_embedding_tag under embedding_mutex: an embeddings
++        // request holds that mutex through a model download.
++        if (const std::string embedding_tag = serving_embedding_tag_snapshot(); !embedding_tag.empty()) {
 +            auto [new_embedding_tag, embedding_model_info] = supported_models.get_model_info(embedding_tag);
-+            models.push_back({
-+                {"name", embedding_tag},
-+                {"model", embedding_tag},
-+                {"size", embedding_model_info["size"]},
-+                {"details", embedding_model_info["details"]},
-+                {"expires_at", expires_at},
-+            });
++            entries.push_back({{"name", embedding_tag}, {"model", embedding_tag},
++                               {"size", embedding_model_info["size"]}, {"details", embedding_model_info["details"]}});
 +        }
-+        json response = {{"models", models}};
-         // std::cout << "response: " << response.dump(4) << std::endl;
-         send_response(response);
-     } catch (const std::exception& e) {
+         // Keep the historical placeholder for a default single-slot server with no chat model.
+         if (entries.empty() && max_loaded_models == 1) {
+             auto info = supported_models.get_model_info("model-faker").second;
+diff --git a/src/server/rest_handler.hpp b/src/server/rest_handler.hpp
+--- a/src/server/rest_handler.hpp
++++ b/src/server/rest_handler.hpp
+@@ -280,6 +280,14 @@ private:
+     std::unique_ptr<AutoEmbeddingModel> auto_embedding_engine;
+     std::string current_embedding_tag;
+     std::mutex embedding_mutex;
++    // What /api/ps lists for the embedding model: empty while none is loaded,
++    // including mid-load. Its own mutex because /api/ps is not serialised by
++    // the NPU queue and must not wait on embedding_mutex, which an embeddings
++    // request holds across a model download.
++    mutable std::mutex serving_embedding_mutex;
++    std::string serving_embedding_tag;
++    void publish_serving_embedding_tag(std::string tag);
++    std::string serving_embedding_tag_snapshot() const;
+     bool embeddings_enabled = false;
+     model_list& supported_models;
+     ModelDownloader& downloader;

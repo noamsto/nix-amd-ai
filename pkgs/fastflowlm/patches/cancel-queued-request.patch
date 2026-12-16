@@ -1,7 +1,7 @@
 diff --git a/src/common/AutoModel/automodel.cpp b/src/common/AutoModel/automodel.cpp
 --- a/src/common/AutoModel/automodel.cpp
 +++ b/src/common/AutoModel/automodel.cpp
-@@ -595,6 +595,16 @@ bool AutoModel::_shared_insert(chat_meta_info_t& meta_info, std::vector<int>& to
+@@ -632,6 +632,16 @@ bool AutoModel::_shared_insert(chat_meta_info_t& meta_info, std::vector<int>& to
          this->_begin_turn(meta_info, tokens);
      }
  
@@ -18,36 +18,55 @@ diff --git a/src/common/AutoModel/automodel.cpp b/src/common/AutoModel/automodel
      // print token history
      // header_print("DEBUG", "Current token history: ");
      // for (size_t i = 0; i < this->token_history.size(); i++) {
+diff --git a/src/server/http_server.hpp b/src/server/http_server.hpp
+--- a/src/server/http_server.hpp
++++ b/src/server/http_server.hpp
+@@ -83,6 +83,9 @@ using StreamCallback = std::function<void(const std::string&)>;
+ struct CancellationToken {
+     std::atomic<bool> is_cancelled;
+     std::atomic<bool> is_completed;
++    /// set by POST /api/cancel, as opposed to a client that went away: the client is still
++    /// there and still gets its answer
++    std::atomic<bool> cancelled_by_request{false};
+     std::weak_ptr<HttpSession> session;
+ 
+     CancellationToken(std::shared_ptr<HttpSession> s) : is_cancelled(false), is_completed(false), session(s) {}
+@@ -190,8 +193,9 @@ public:
+                         const std::shared_ptr<AcceleratorRequestCompletionGuard>& request_use);
+ 
+     // Request tracking methods
+-    void register_active_request(const std::string& request_id, std::shared_ptr<CancellationToken> token);
+-    void unregister_active_request(const std::string& request_id, const std::shared_ptr<CancellationToken>& token);
++    std::shared_ptr<CancellationToken> register_active_request(const std::string& request_id, std::shared_ptr<CancellationToken> token);
++    void unregister_active_request(const std::string& request_id, const std::shared_ptr<CancellationToken>& token,
++                                   std::shared_ptr<CancellationToken> restore = nullptr);
+     bool cancel_request(const std::string& request_id);
+ 
+     // Statistics
 diff --git a/src/server/server.cpp b/src/server/server.cpp
 --- a/src/server/server.cpp
 +++ b/src/server/server.cpp
-@@ -256,6 +256,25 @@ int AcceleratorAccessManager::get_active_npu_requests() {
-     return g_npu_active_requests.load();
+@@ -789,20 +789,51 @@ static std::string random_request_id() {
+     return id;
  }
  
 +// Routes whose handler composes the request's cancellation token into its
-+// generation loop (the predicate passed to insert()/generate()/transcribe()).
-+// Only those can act on a cancel, so only those register while queued. The
-+// other NPU routes (embeddings, systemone, decisions) have no cancellation
-+// path, so registering them before they run would answer POST /api/cancel with
-+// cancelled:true and then run them in full; they keep registering when they
-+// start, as before. Audio is listed for its self-ASR arms, which compose the
-+// token; its whisper arm does not, but a transcription's request_id is
-+// server-generated and never returned, so /api/cancel cannot reach it either
-+// way. Keep in sync with requires_npu_access() in server.hpp and the handler
-+// signatures in rest_handler.hpp.
++// generation loop (the predicate passed to insert()/generate()). Only those
++// can act on a cancel, so only those register while queued. The other NPU
++// routes (embeddings, System One, transcription) have no cancellation path
++// that /api/cancel can address, so registering them before they run would
++// answer POST /api/cancel with cancelled:true and then run them in full; they
++// keep registering when they start. Keep in sync with requires_npu_access()
++// in http_guard.hpp.
 +static bool handler_honours_cancel(const std::string& key) {
 +    return key == "POST /api/generate" ||
 +           key == "POST /api/chat" ||
 +           key == "POST /v1/chat/completions" ||
 +           key == "POST /v1/completions" ||
-+           key == "POST /v1/audio/transcriptions";
++           key == "POST /v1/messages" ||
++           key == "POST /v1/responses";
 +}
 +
- ///@brief HttpSession class implementation
- ///@param socket the socket
- ///@param server the server
-@@ -754,16 +768,31 @@ void WebServer::stop() {
  ///@brief register active request
  ///@param request_id the request ID
  ///@param token the cancellation token
@@ -64,229 +83,151 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
  
  ///@brief unregister active request
  ///@param request_id the request ID
--void WebServer::unregister_active_request(const std::string& request_id) {
+-void WebServer::unregister_active_request(const std::string& request_id, const std::shared_ptr<CancellationToken>& token) {
 +///@param token the request's own token
 +///@param restore the token this request replaced when it registered, put back in its slot
 +void WebServer::unregister_active_request(const std::string& request_id, const std::shared_ptr<CancellationToken>& token,
 +                                          std::shared_ptr<CancellationToken> restore) {
      std::lock_guard<std::mutex> lock(active_requests_mutex_);
--    active_requests_.erase(request_id);
-+    auto it = active_requests_.find(request_id);
+     const auto it = active_requests_.find(request_id);
+-    if (it != active_requests_.end() && it->second == token) active_requests_.erase(it);
 +    // Drop the entry only if it is still this request's. A cancel erases the
 +    // slot, and the id can be re-used by a later request before this one
 +    // finishes; erasing by key alone would take that new request's slot.
 +    if (it == active_requests_.end() || it->second != token) return;
 +    // A request that never ran hands the slot back to the one it displaced,
 +    // so that one stays reachable by /api/cancel, unless it finished meanwhile.
-+    if (restore && !restore->is_completed.load()) it->second = std::move(restore);
++    if (restore && !restore->completed()) it->second = std::move(restore);
 +    else active_requests_.erase(it);
  }
  
  ///@brief cancel request
-@@ -918,58 +947,43 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
-     // Decide if this handler needs exclusive NPU access.
-     bool needs_npu = requires_npu_access(std::string(req.method_string()), path);
+@@ -812,6 +843,7 @@ bool WebServer::cancel_request(const std::string& request_id) {
+     std::lock_guard<std::mutex> lock(active_requests_mutex_);
+     auto it = active_requests_.find(request_id);
+     if (it != active_requests_.end()) {
++        it->second->cancelled_by_request.store(true);
+         it->second->cancel();
+         active_requests_.erase(it);
+         return true;
+@@ -964,6 +996,39 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
+     auto cancellation_token = std::make_shared<CancellationToken>(session);
+     session->set_cancellation_token(cancellation_token);
  
-+    const bool cancel_route = (key == "POST /api/cancel");
-+    const bool defer_registration = needs_npu && !handler_honours_cancel(key) && !cancel_route;
-+
-+    // Parse JSON request body. Done here, before the request queues or takes the
-+    // NPU, because its request_id is needed to register the request at accept time.
-+    json request_json;
-+    try {
-+        if (is_json && !req.body().empty() && !reads_raw_body(std::string(req.method_string()), path))
-+            request_json = json::parse(req.body());
-+    }
-+    catch (const std::exception& e) {
-+        header_print("LOG", "Invalid JSON request body: " + json_log::what(e, flm::log_privacy::content_enabled()));
-+        res.result(http::status::bad_request);
-+        res.body() = dump_error_body(json{ {"error", {
-+            {"message", "Invalid JSON: " + json_log::what(e)},
-+            {"type", "invalid_request_error"},
-+            {"code", 400}}} });
-+        res.set(http::field::content_type, "application/json");
-+        res.prepare_payload();
-+        return false;
++    // A request that handles a cancel registers under its request_id at accept
++    // time, so POST /api/cancel can reach it while it waits in the NPU queue; the
++    // other routes register when they start. The token exists from accept too, so
++    // a client that leaves while queued is noticed from here on. The id comes from
++    // the already-parsed body, or one parsed here when the log took the other
++    // parse; a body that does not parse registers nothing and is answered 400 when
++    // the request runs.
++    std::string accepted_id;
++    std::shared_ptr<CancellationToken> displaced;  // token this one displaced, if any
++    std::shared_ptr<AcceleratorRequestCompletionGuard> accepted_guard;
++    if (needs_npu && handler_honours_cancel(key) && !chat_parse_error) {
++        json early_body;
++        const json* body = session->chat_request.parsed ? &session->chat_request.body : nullptr;
++        if (!body && is_json && !req.body().empty()) {
++            try {
++                early_body = json::parse(req.body());
++                body = &early_body;
++            } catch (const std::exception&) {}
++        }
++        if (body) {
++            accepted_id = body->is_object() && body->contains("request_id") && (*body)["request_id"].is_string()
++                ? (*body)["request_id"].get<std::string>()
++                : random_request_id();
++            displaced = register_active_request(accepted_id, cancellation_token);
++            // Whatever ends the request, including a queue entry that is dropped
++            // without ever running, takes its registration with it.
++            accepted_guard = std::make_shared<AcceleratorRequestCompletionGuard>(
++                [this, accepted_id, cancellation_token, displaced] {
++                    unregister_active_request(accepted_id, cancellation_token, displaced);
++                });
++        }
 +    }
 +
      // Store stable pointers for deferred execution to avoid reference lifetime issues.
      auto* req_ptr = &req;
      auto* res_ptr = &res;
- 
--    // Define a task lambda with is_deferred flag
--    auto process_task = [this, it, req_ptr, res_ptr, session, needs_npu, key, path, is_json](bool is_deferred) {
-+    // Define a task lambda with is_deferred flag. The token and id come from
-+    // prepare() below; a no-cancel-path route registers here, when it starts.
-+    auto process_task = [this, it, req_ptr, res_ptr, session, needs_npu, defer_registration]
-+        (bool is_deferred, std::shared_ptr<CancellationToken> cancellation_token, std::string request_id) {
+@@ -972,8 +1037,8 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
+     using Target = AcceleratorRequestCoordinator::Target;
+     const bool cancel_route = key == "POST /api/cancel";
+     auto process_task = [this, it, route_proto, req_ptr, res_ptr, session, needs_npu, path, is_json, is_chat,
+-                         is_route_preview, cancellation_token, request_use, cancel_route,
+-                         chat_parse_error](Target target, bool is_deferred, bool shared) {
++                         is_route_preview, cancellation_token, request_use, cancel_route, accepted_id,
++                         accepted_guard, chat_parse_error](Target target, bool is_deferred, bool shared) {
          auto& req_ref = *req_ptr;
          auto& res_ref = *res_ptr;
-         AcceleratorRequestCompletionGuard completion([this, needs_npu] {
-             if (needs_npu) process_next_npu_request();
+         flm_prof::point("srv.task_start");
+@@ -983,7 +1048,10 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
+             else npu_request_coordinator_.complete(target);
          });
+         if (!running) return;
+-        if (cancellation_token->cancelled()) {
++        // A client that left needs no answer. One cancelled with POST /api/cancel
++        // is still connected and gets the handler's own cancelled reply, which
++        // answers it without loading a model or prefilling.
++        if (cancellation_token->cancelled() && !cancellation_token->cancelled_by_request.load()) {
+             session->close_connection();
+             return;
+         }
+@@ -1012,16 +1080,17 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
+         }
  
--        // Parse JSON request body
--        json request_json;
--        try {
--            if (!req_ref.body().empty()) {
--                if(is_json && !reads_raw_body(std::string(req_ref.method_string()), path))
--                    request_json = json::parse(req_ref.body());
--                //else 
--                    //do some parse to the MultiPart request?
--                    //std::map<std::string, MultipartPart> parts = parse_multipart(req_ref);
--            }
--        }
--        catch (const std::exception& e) {
--            header_print("LOG", "Invalid JSON request body: " + json_log::what(e, flm::log_privacy::content_enabled()));
--            res_ref.result(http::status::bad_request);
--            res_ref.body() = dump_error_body(json{ {"error", {
--                {"message", "Invalid JSON: " + json_log::what(e)},
--                {"type", "invalid_request_error"},
--                {"code", 400}}} });
--            res_ref.set(http::field::content_type, "application/json");
--            res_ref.prepare_payload();
--
--            // Only write from callback when deferred
--            if (is_deferred && session) session->write_response_from_callback();
--            return;
--        }
--
--        auto cancellation_token = std::make_shared<CancellationToken>(session);
--        session->set_cancellation_token(cancellation_token);
--
--        // /api/cancel's request_id names the request to cancel, not this one.
+         // /api/cancel's request_id names the request to cancel, not this one.
 -        std::string request_id;
--        if (key != "POST /api/cancel" && request_json.is_object() && request_json.contains("request_id") &&
--            request_json["request_id"].is_string()) {
--            request_id = request_json["request_id"].get<std::string>();
--        }
+-        const auto& tracking = session->chat_request.parsed ? session->chat_request.body : request_json;
+-        if (!cancel_route && tracking.is_object() && tracking.contains("request_id") && tracking["request_id"].is_string()) {
+-            request_id = tracking["request_id"].get<std::string>();
++        std::string request_id = accepted_id;
++        if (request_id.empty()) {
++            const auto& tracking = session->chat_request.parsed ? session->chat_request.body : request_json;
++            if (!cancel_route && tracking.is_object() && tracking.contains("request_id") && tracking["request_id"].is_string()) {
++                request_id = tracking["request_id"].get<std::string>();
++            }
++            else {
++                request_id = random_request_id();
++            }
++            register_active_request(request_id, cancellation_token);
+         }
 -        else {
 -            request_id = random_request_id();
 -        }
 -
 -        register_active_request(request_id, cancellation_token);
-+        if (defer_registration) register_active_request(request_id, cancellation_token);
- 
-         // catch is_deferred 
-         auto send_response = [res_ptr, session, this, request_id, needs_npu, is_deferred, cancellation_token](const json& response_data) {
-@@ -1019,7 +1033,7 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
-             }
-             response_ref.prepare_payload();
+         auto unregister = std::make_shared<AcceleratorRequestCompletionGuard>([this, request_id, cancellation_token] {
              cancellation_token->complete();
--            unregister_active_request(request_id);
-+            unregister_active_request(request_id, cancellation_token);
+             unregister_active_request(request_id, cancellation_token);
+@@ -1151,7 +1220,10 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
  
-             if (is_deferred && session) {
-                 session->write_response_from_callback();
-@@ -1035,7 +1049,7 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
-                 session->write_streaming_response(data, is_final);
-             }
-             if (is_final) {
--                unregister_active_request(request_id);
-+                unregister_active_request(request_id, cancellation_token);
-             }
-         };
- 
-@@ -1046,7 +1060,7 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
-             // A route that parses the body itself (any Content-Type) got a malformed one: 400.
-             // A parse error on anything else (model output, a file) stays a 500.
+     auto admit_task = [this, process_task = std::move(process_task), route_proto, res_ptr, session,
+                        is_chat, cancellation_token, key, request_use](bool async_resume) mutable -> bool {
+-        if (!running || cancellation_token->cancelled()) {
++        // A client that left is dropped here. One cancelled with POST /api/cancel
++        // is still connected, so it is admitted and answered by its handler.
++        const bool client_left = cancellation_token->cancelled() && !cancellation_token->cancelled_by_request.load();
++        if (!running || client_left) {
              cancellation_token->complete();
--            unregister_active_request(request_id);
-+            unregister_active_request(request_id, cancellation_token);
- 
-             const bool bad_body = !json::accept(req_ref.body());
-             if (!bad_body) header_print("ERROR", "Handler exception: " + std::string(e.what()));
-@@ -1066,7 +1080,7 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
+             session->close_connection();
+             return true;
+@@ -1200,7 +1272,8 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
          }
-         catch (const std::exception& e) {
-             cancellation_token->complete();
--            unregister_active_request(request_id);
-+            unregister_active_request(request_id, cancellation_token);
  
-             res_ref.result(http::status::internal_server_error);
-             header_print("ERROR", "Handler exception: " + std::string(e.what()));
-@@ -1080,7 +1094,7 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
-         }
-         catch (...) {
-             cancellation_token->complete();
--            unregister_active_request(request_id);
-+            unregister_active_request(request_id, cancellation_token);
- 
-             res_ref.result(http::status::internal_server_error);
-             res_ref.body() = dump_error_body(json{ {"error", "Unknown handler exception"} });
-@@ -1096,20 +1110,57 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
- 
-     // --- Logic to run or queue the task ---
- 
-+    // Create the token (and, for a cancellable route, register it) at accept
-+    // time, so a cancel can reach the request while it waits in the NPU queue.
-+    // The disconnect monitor starts here too, which keeps #201's
-+    // disconnect-cancels-while-queued working from the moment of accept.
-+    struct Prepared {
-+        std::shared_ptr<CancellationToken> token;
-+        std::string id;
-+        std::shared_ptr<CancellationToken> previous;  // token this one displaced, if any
-+    };
-+    auto prepare = [&]() {
-+        auto cancellation_token = std::make_shared<CancellationToken>(session);
-+        if (session) session->set_cancellation_token(cancellation_token);
-+        std::string request_id;
-+        std::shared_ptr<CancellationToken> previous;
-+        if (cancel_route) {
-+            // /api/cancel's body request_id names the target, not this request;
-+            // the cancel request keeps its own random id and is never
-+            // registered, so it cannot erase another request's slot (#221).
-+            request_id = random_request_id();
-+        }
-+        else {
-+            request_id = request_json.is_object() && request_json.contains("request_id") &&
-+                         request_json["request_id"].is_string()
-+                ? request_json["request_id"].get<std::string>()
-+                : random_request_id();
-+            if (!defer_registration) previous = register_active_request(request_id, cancellation_token);
-+        }
-+        return Prepared{cancellation_token, request_id, previous};
-+    };
-+
-     if (!needs_npu) {
--        process_task(false); //  return false
-+        const auto [cancellation_token, request_id, previous] = prepare();
-+        process_task(false, cancellation_token, request_id); //  return false
-         return false;
-     }
- 
--    const auto admission = npu_request_coordinator_.admit([this, process_task]() { process_task(true); },
-+    // Registered before the request is admitted, so a cancel can reach the request
-+    // while it waits. A request with the same id may still be running; if the
-+    // queue is full, its token is restored to the slot below.
-+    const auto [cancellation_token, request_id, previous] = prepare();
-+    const auto admission = npu_request_coordinator_.admit([this, process_task, cancellation_token, request_id]() { process_task(true, cancellation_token, request_id); },
-                                                           [] { return AcceleratorAccessManager::try_acquire_npu_access(); });
-     if (admission == AcceleratorRequestCoordinator::Admission::run_now) {
-         header_print("🟢 ", "Accelerator locked");
--        process_task(false); //  return false
-+        process_task(false, cancellation_token, request_id); //  return false
-         return false;
-     }
- 
-     if (admission == AcceleratorRequestCoordinator::Admission::queue_full) {
-+        unregister_active_request(request_id, cancellation_token, previous);
-+        cancellation_token->complete();
-         res.result(http::status::service_unavailable);
-         res.body() = dump_error_body(json{
-             {"error", "NPU is in use and request queue is full (limit: " +
-diff --git a/src/server/server.hpp b/src/server/server.hpp
---- a/src/server/server.hpp
-+++ b/src/server/server.hpp
-@@ -230,8 +230,9 @@ public:
-                        std::shared_ptr<HttpSession> session);
- 
-     // Request tracking methods
--    void register_active_request(const std::string& request_id, std::shared_ptr<CancellationToken> token);
--    void unregister_active_request(const std::string& request_id);
-+    std::shared_ptr<CancellationToken> register_active_request(const std::string& request_id, std::shared_ptr<CancellationToken> token);
-+    void unregister_active_request(const std::string& request_id, const std::shared_ptr<CancellationToken>& token,
-+                                   std::shared_ptr<CancellationToken> restore = nullptr);
-     bool cancel_request(const std::string& request_id);
-     
-     // Statistics
+         // If the socket closed just before enqueue, its monitor could not yet remove it.
+-        if (cancellation_token->cancelled()) npu_request_coordinator_.cancel(cancellation_token.get());
++        if (cancellation_token->cancelled() && !cancellation_token->cancelled_by_request.load())
++            npu_request_coordinator_.cancel(cancellation_token.get());
+         header_print("🕒 ", "Accelerator busy, request queued (" +
+             std::to_string(npu_request_coordinator_.status().queued) + "/" +
+             std::to_string(npu_request_coordinator_.capacity()) + "): " + key);
+@@ -1223,7 +1296,7 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
+                     if (!is_async) *sync_ptr = false;
+                     return;
+                 }
+-                if (cancellation_token->cancelled()) {
++                if (cancellation_token->cancelled() && !cancellation_token->cancelled_by_request.load()) {
+                     cancellation_token->complete();
+                     session->close_connection();
+                     if (!is_async) *sync_ptr = true;

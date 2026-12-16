@@ -1,17 +1,18 @@
 diff --git a/src/server/server.cpp b/src/server/server.cpp
 --- a/src/server/server.cpp
 +++ b/src/server/server.cpp
-@@ -16,6 +16,8 @@
- #include <iomanip>
- #include <locale>
- #include <array>
+@@ -22,7 +22,9 @@
+ #include <chrono>
+ #include <cinttypes>
+ #include <cstdio>
 +#include <cstdlib>
+ #include <random>
 +#include <sys/random.h>
  
  namespace {
- /// Serialize an error body. Error text can carry raw request bytes (a parse error quotes the
-@@ -212,6 +214,19 @@ void brief_print_message_response(nlohmann::json request) {
- 
+ /// Populate a non-streaming HTTP error response in the target protocol's wire shape.
+@@ -774,6 +776,19 @@ void WebServer::stop() {
+     io_threads_.clear();
  }
  
 +// A guessable default id would let any client cancel another's request via
@@ -27,19 +28,30 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
 +    return id;
 +}
 +
- // NPU Access Manager implementation
- bool AcceleratorAccessManager::try_acquire_npu_access() {
-     std::lock_guard<std::mutex> lock(g_npu_access_mutex);
-@@ -905,14 +920,14 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
-         auto cancellation_token = std::make_shared<CancellationToken>(session);
-         session->set_cancellation_token(cancellation_token);
+ ///@brief register active request
+ ///@param request_id the request ID
+ ///@param token the cancellation token
+@@ -955,8 +970,9 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
+ 
+     // Define a task lambda with is_deferred flag
+     using Target = AcceleratorRequestCoordinator::Target;
++    const bool cancel_route = key == "POST /api/cancel";
+     auto process_task = [this, it, route_proto, req_ptr, res_ptr, session, needs_npu, path, is_json, is_chat,
+-                         is_route_preview, cancellation_token, request_use,
++                         is_route_preview, cancellation_token, request_use, cancel_route,
+                          chat_parse_error](Target target, bool is_deferred, bool shared) {
+         auto& req_ref = *req_ptr;
+         auto& res_ref = *res_ptr;
+@@ -995,14 +1011,14 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
+             return;
+         }
  
 +        // /api/cancel's request_id names the request to cancel, not this one.
          std::string request_id;
--        if (request_json.is_object() && request_json.contains("request_id") &&
-+        if (key != "POST /api/cancel" && request_json.is_object() && request_json.contains("request_id") &&
-             request_json["request_id"].is_string()) {
-             request_id = request_json["request_id"].get<std::string>();
+         const auto& tracking = session->chat_request.parsed ? session->chat_request.body : request_json;
+-        if (tracking.is_object() && tracking.contains("request_id") && tracking["request_id"].is_string()) {
++        if (!cancel_route && tracking.is_object() && tracking.contains("request_id") && tracking["request_id"].is_string()) {
+             request_id = tracking["request_id"].get<std::string>();
          }
          else {
 -            static std::atomic<int> counter{ 0 };
