@@ -14,7 +14,7 @@ into FLM's default store (`~/.config/flm`); no lemonade/oflm pull was run.
 
 **The NPU runs Qwen4-35B-A3B at about 14 t/s decode (10 t/s at ~40K context) and 640–690 t/s prefill, against ~50–59 t/s decode and
 ~760–1130 t/s prefill on the iGPU, so it is not a replacement for the iGPU engine. It is a usable second local slot**: it
-loaded in 26 s, held 14 t/s at short context, fit alongside the live iGPU resident without disturbing it measurably (iGPU 50.1 t/s
+loaded in 26 s, held 14 t/s at short context, ran beside the live iGPU resident (iGPU 50.1 t/s
 concurrent against 49.6–51.5 under the same live load beforehand and 57–61 when quiet — contention is not separable from the
 workers' own load in this run), and took the NPU a package-power increment of about 16 W over its idle-loaded baseline. Good fits:
 a background / low-priority agent lane or a long-prompt batch job that should not queue behind lemond; poor fits: anything
