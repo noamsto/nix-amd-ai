@@ -436,7 +436,7 @@ in {
         be called `flm`. `pkgs.openflowlm` (OpenFlowLM-Next's `oflm`) has also
         been tested on hardware; see the README's OpenFlowLM-Next section.
 
-        It must link against `pkgs.xrt-combined`, not `pkgs.xrt`: XRT loads the
+        It must link against the XRT in `xrtPackage` (default `pkgs.xrt-combined`), not `pkgs.xrt`: XRT loads the
         NPU driver plugin from next to its own libraries, and plain `xrt` has
         none, so a runtime built against it sees no NPU. The module does not set
         `LD_LIBRARY_PATH` to make up for it.
