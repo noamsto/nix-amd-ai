@@ -1,0 +1,1 @@
+idle_pkg_watts 41.17 over 30s
