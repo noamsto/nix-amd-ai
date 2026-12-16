@@ -1,0 +1,1312 @@
+{
+ "meta": {
+  "backbone": {
+   "tier": "balanced",
+   "env": {
+    "STRATA_HALO_Q4": "1"
+   },
+   "flags": [
+    "--kv",
+    "fp16",
+    "--max-ctx",
+    "8192",
+    "--max-tokens",
+    "256",
+    "--ple-io",
+    "mmap"
+   ],
+   "ple": "clef-2-PLE-Q8_0.gguf",
+   "revision": "de14b9a636680a3e8466562c7bd8ef4c5e6d4deb"
+  },
+  "head": "JointSchemaHead BF16 on CPU, upstream lm_head rows"
+ },
+ "records": {
+  "issue-oom": {
+   "tokens": 583,
+   "timing_ms": {
+    "total_ms": 10886.0,
+    "encode_ms": 1568.8,
+    "engine_ms": 707.5,
+    "engine_roundtrip_ms": 9192.7,
+    "head_ms": 124.4
+   },
+   "answers": {
+    "kind": {
+     "options": [
+      "bug",
+      "docs",
+      "feature",
+      "question"
+     ],
+     "logits": [
+      1.507812,
+      -6.125,
+      -5.75,
+      -5.75
+     ],
+     "probs": [
+      0.99811,
+      0.000483,
+      0.000703,
+      0.000703
+     ],
+     "winner": "bug"
+    },
+    "priority": {
+     "options": [
+      "p0",
+      "p1",
+      "p2",
+      "p3"
+     ],
+     "logits": [
+      -1.703125,
+      -1.0625,
+      0.445312,
+      -5.59375
+     ],
+     "probs": [
+      0.087036,
+      0.165165,
+      0.746022,
+      0.001778
+     ],
+     "winner": "p2"
+    },
+    "regression": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      1.390625,
+      -3.8125
+     ],
+     "probs": [
+      0.994531,
+      0.005469
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "issue-docs-port": {
+   "tokens": 477,
+   "timing_ms": {
+    "total_ms": 513.9,
+    "encode_ms": 3.5,
+    "engine_ms": 487.1,
+    "engine_roundtrip_ms": 488.0,
+    "head_ms": 22.3
+   },
+   "answers": {
+    "kind": {
+     "options": [
+      "bug",
+      "docs",
+      "feature",
+      "question"
+     ],
+     "logits": [
+      -3.21875,
+      1.648438,
+      -6.03125,
+      -5.8125
+     ],
+     "probs": [
+      0.007628,
+      0.991343,
+      0.000458,
+      0.00057
+     ],
+     "winner": "docs"
+    },
+    "priority": {
+     "options": [
+      "p0",
+      "p1",
+      "p2",
+      "p3"
+     ],
+     "logits": [
+      -6.0625,
+      -3.84375,
+      -0.910156,
+      -2.1875
+     ],
+     "probs": [
+      0.004325,
+      0.039772,
+      0.747514,
+      0.20839
+     ],
+     "winner": "p2"
+    },
+    "has_repro": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      1.101562,
+      -2.109375
+     ],
+     "probs": [
+      0.961244,
+      0.038756
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "issue-feature-npu": {
+   "tokens": 489,
+   "timing_ms": {
+    "total_ms": 520.4,
+    "encode_ms": 3.1,
+    "engine_ms": 479.3,
+    "engine_roundtrip_ms": 480.1,
+    "head_ms": 37.2
+   },
+   "answers": {
+    "kind": {
+     "options": [
+      "bug",
+      "docs",
+      "feature",
+      "question"
+     ],
+     "logits": [
+      -5.0,
+      -5.15625,
+      1.53125,
+      -1.90625
+     ],
+     "probs": [
+      0.001408,
+      0.001204,
+      0.966325,
+      0.031062
+     ],
+     "winner": "feature"
+    },
+    "priority": {
+     "options": [
+      "p0",
+      "p1",
+      "p2",
+      "p3"
+     ],
+     "logits": [
+      -5.5,
+      -4.8125,
+      -1.578125,
+      -0.085938
+     ],
+     "probs": [
+      0.003597,
+      0.007153,
+      0.18162,
+      0.80763
+     ],
+     "winner": "p3"
+    },
+    "effort": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3"
+     ],
+     "logits": [
+      -2.265625,
+      -1.109375,
+      0.148438,
+      0.511719
+     ],
+     "probs": [
+      0.031813,
+      0.101102,
+      0.355648,
+      0.511437
+     ],
+     "winner": "3"
+    }
+   }
+  },
+  "issue-question-flags": {
+   "tokens": 343,
+   "timing_ms": {
+    "total_ms": 413.0,
+    "encode_ms": 2.6,
+    "engine_ms": 392.7,
+    "engine_roundtrip_ms": 393.3,
+    "head_ms": 17.1
+   },
+   "answers": {
+    "kind": {
+     "options": [
+      "bug",
+      "docs",
+      "feature",
+      "question"
+     ],
+     "logits": [
+      -3.953125,
+      -0.226562,
+      -1.164062,
+      1.84375
+     ],
+     "probs": [
+      0.002577,
+      0.107032,
+      0.041914,
+      0.848477
+     ],
+     "winner": "question"
+    },
+    "answerable_from_docs": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      0.757812,
+      0.605469
+     ],
+     "probs": [
+      0.538012,
+      0.461988
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "issue-security": {
+   "tokens": 618,
+   "timing_ms": {
+    "total_ms": 689.2,
+    "encode_ms": 3.6,
+    "engine_ms": 640.8,
+    "engine_roundtrip_ms": 641.9,
+    "head_ms": 43.7
+   },
+   "answers": {
+    "kind": {
+     "options": [
+      "bug",
+      "docs",
+      "feature",
+      "question"
+     ],
+     "logits": [
+      -3.21875,
+      -4.5625,
+      -1.867188,
+      -5.5625
+     ],
+     "probs": [
+      0.19156,
+      0.049971,
+      0.740085,
+      0.018383
+     ],
+     "winner": "feature"
+    },
+    "priority": {
+     "options": [
+      "p0",
+      "p1",
+      "p2",
+      "p3"
+     ],
+     "logits": [
+      0.109375,
+      -3.796875,
+      -0.972656,
+      -5.34375
+     ],
+     "probs": [
+      0.733511,
+      0.014755,
+      0.248592,
+      0.003142
+     ],
+     "winner": "p0"
+    },
+    "severity": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "logits": [
+      -5.09375,
+      -4.9375,
+      -3.75,
+      -1.09375,
+      0.75
+     ],
+     "probs": [
+      0.002465,
+      0.002882,
+      0.009449,
+      0.134587,
+      0.850617
+     ],
+     "winner": "4"
+    },
+    "security": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      1.5,
+      -3.46875
+     ],
+     "probs": [
+      0.993096,
+      0.006904
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "issue-vague": {
+   "tokens": 384,
+   "timing_ms": {
+    "total_ms": 432.6,
+    "encode_ms": 2.5,
+    "engine_ms": 412.7,
+    "engine_roundtrip_ms": 413.5,
+    "head_ms": 16.7
+   },
+   "answers": {
+    "kind": {
+     "options": [
+      "bug",
+      "docs",
+      "feature",
+      "question"
+     ],
+     "logits": [
+      0.71875,
+      -5.6875,
+      -5.96875,
+      -5.28125
+     ],
+     "probs": [
+      0.994652,
+      0.001642,
+      0.00124,
+      0.002465
+     ],
+     "winner": "bug"
+    },
+    "has_repro": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      -2.421875,
+      1.242188
+     ],
+     "probs": [
+      0.024988,
+      0.975012
+     ],
+     "winner": "false"
+    },
+    "needs_info": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      1.21875,
+      -2.640625
+     ],
+     "probs": [
+      0.979354,
+      0.020646
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "pane-perm": {
+   "tokens": 425,
+   "timing_ms": {
+    "total_ms": 505.6,
+    "encode_ms": 2.4,
+    "engine_ms": 466.3,
+    "engine_roundtrip_ms": 467.0,
+    "head_ms": 36.2
+   },
+   "answers": {
+    "pane_state": {
+     "options": [
+      "blocked_permission",
+      "crashed",
+      "idle_done",
+      "waiting_input",
+      "working"
+     ],
+     "logits": [
+      1.890625,
+      -5.53125,
+      -5.53125,
+      1.90625,
+      -2.9375
+     ],
+     "probs": [
+      0.493841,
+      0.000295,
+      0.000295,
+      0.501617,
+      0.003951
+     ],
+     "winner": "waiting_input"
+    },
+    "needs_human": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      1.5625,
+      -2.875
+     ],
+     "probs": [
+      0.988313,
+      0.011687
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "pane-working": {
+   "tokens": 520,
+   "timing_ms": {
+    "total_ms": 578.6,
+    "encode_ms": 3.0,
+    "engine_ms": 545.3,
+    "engine_roundtrip_ms": 546.0,
+    "head_ms": 29.6
+   },
+   "answers": {
+    "pane_state": {
+     "options": [
+      "blocked_permission",
+      "crashed",
+      "idle_done",
+      "waiting_input",
+      "working"
+     ],
+     "logits": [
+      -4.75,
+      -5.40625,
+      -2.40625,
+      -4.84375,
+      1.421875
+     ],
+     "probs": [
+      0.002033,
+      0.001055,
+      0.021182,
+      0.001851,
+      0.973879
+     ],
+     "winner": "working"
+    },
+    "needs_human": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      -3.21875,
+      0.929688
+     ],
+     "probs": [
+      0.015544,
+      0.984456
+     ],
+     "winner": "false"
+    },
+    "progress": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3"
+     ],
+     "logits": [
+      -3.65625,
+      -0.539062,
+      0.953125,
+      -0.328125
+     ],
+     "probs": [
+      0.006584,
+      0.148678,
+      0.661145,
+      0.183593
+     ],
+     "winner": "2"
+    }
+   }
+  },
+  "pane-question": {
+   "tokens": 384,
+   "timing_ms": {
+    "total_ms": 438.9,
+    "encode_ms": 2.3,
+    "engine_ms": 417.2,
+    "engine_roundtrip_ms": 418.0,
+    "head_ms": 18.6
+   },
+   "answers": {
+    "pane_state": {
+     "options": [
+      "blocked_permission",
+      "crashed",
+      "idle_done",
+      "waiting_input",
+      "working"
+     ],
+     "logits": [
+      -4.875,
+      -5.5625,
+      -3.296875,
+      2.4375,
+      -4.5
+     ],
+     "probs": [
+      0.000664,
+      0.000334,
+      0.003216,
+      0.994821,
+      0.000966
+     ],
+     "winner": "waiting_input"
+    },
+    "needs_human": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      1.203125,
+      -3.9375
+     ],
+     "probs": [
+      0.99418,
+      0.00582
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "pane-done": {
+   "tokens": 485,
+   "timing_ms": {
+    "total_ms": 521.5,
+    "encode_ms": 2.7,
+    "engine_ms": 497.7,
+    "engine_roundtrip_ms": 498.4,
+    "head_ms": 20.4
+   },
+   "answers": {
+    "pane_state": {
+     "options": [
+      "blocked_permission",
+      "crashed",
+      "idle_done",
+      "waiting_input",
+      "working"
+     ],
+     "logits": [
+      -5.09375,
+      -5.625,
+      2.90625,
+      -4.8125,
+      -3.625
+     ],
+     "probs": [
+      0.000335,
+      0.000197,
+      0.997572,
+      0.000443,
+      0.001454
+     ],
+     "winner": "idle_done"
+    },
+    "needs_human": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      -3.4375,
+      1.34375
+     ],
+     "probs": [
+      0.008316,
+      0.991684
+     ],
+     "winner": "false"
+    },
+    "success": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      1.570312,
+      -3.59375
+     ],
+     "probs": [
+      0.994314,
+      0.005686
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "pane-crash": {
+   "tokens": 461,
+   "timing_ms": {
+    "total_ms": 534.6,
+    "encode_ms": 2.7,
+    "engine_ms": 501.9,
+    "engine_roundtrip_ms": 502.8,
+    "head_ms": 29.1
+   },
+   "answers": {
+    "pane_state": {
+     "options": [
+      "blocked_permission",
+      "crashed",
+      "idle_done",
+      "waiting_input",
+      "working"
+     ],
+     "logits": [
+      -5.78125,
+      1.78125,
+      -3.875,
+      -5.34375,
+      -4.34375
+     ],
+     "probs": [
+      0.000516,
+      0.993041,
+      0.003471,
+      0.000799,
+      0.002172
+     ],
+     "winner": "crashed"
+    },
+    "cause": {
+     "options": [
+      "code_bug",
+      "memory",
+      "missing_file",
+      "network",
+      "permission"
+     ],
+     "logits": [
+      -3.671875,
+      1.21875,
+      -5.8125,
+      -5.75,
+      -5.875
+     ],
+     "probs": [
+      0.007441,
+      0.989931,
+      0.000875,
+      0.000931,
+      0.000822
+     ],
+     "winner": "memory"
+    }
+   }
+  },
+  "pane-ambiguous": {
+   "tokens": 449,
+   "timing_ms": {
+    "total_ms": 508.2,
+    "encode_ms": 2.6,
+    "engine_ms": 482.8,
+    "engine_roundtrip_ms": 483.5,
+    "head_ms": 22.1
+   },
+   "answers": {
+    "pane_state": {
+     "options": [
+      "blocked_permission",
+      "crashed",
+      "idle_done",
+      "waiting_input",
+      "working"
+     ],
+     "logits": [
+      -5.4375,
+      -5.625,
+      -4.0625,
+      -4.625,
+      1.179688
+     ],
+     "probs": [
+      0.001323,
+      0.001097,
+      0.005232,
+      0.002981,
+      0.989366
+     ],
+     "winner": "working"
+    },
+    "needs_human": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      -2.921875,
+      1.421875
+     ],
+     "probs": [
+      0.012821,
+      0.987179
+     ],
+     "winner": "false"
+    },
+    "wasteful": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      0.039062,
+      0.550781
+     ],
+     "probs": [
+      0.374791,
+      0.625209
+     ],
+     "winner": "false"
+    }
+   }
+  },
+  "ci-502": {
+   "tokens": 668,
+   "timing_ms": {
+    "total_ms": 877.1,
+    "encode_ms": 2.4,
+    "engine_ms": 832.8,
+    "engine_roundtrip_ms": 835.8,
+    "head_ms": 39.0
+   },
+   "answers": {
+    "failure": {
+     "options": [
+      "build_error",
+      "flaky",
+      "infra",
+      "test_failure"
+     ],
+     "logits": [
+      -3.28125,
+      1.273438,
+      -3.0,
+      -5.375
+     ],
+     "probs": [
+      0.010254,
+      0.974899,
+      0.013584,
+      0.001264
+     ],
+     "winner": "flaky"
+    },
+    "rerun": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      0.710938,
+      -1.953125
+     ],
+     "probs": [
+      0.934873,
+      0.065128
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "ci-test": {
+   "tokens": 633,
+   "timing_ms": {
+    "total_ms": 942.0,
+    "encode_ms": 2.9,
+    "engine_ms": 856.1,
+    "engine_roundtrip_ms": 857.3,
+    "head_ms": 81.9
+   },
+   "answers": {
+    "failure": {
+     "options": [
+      "build_error",
+      "flaky",
+      "infra",
+      "test_failure"
+     ],
+     "logits": [
+      -5.625,
+      -4.6875,
+      -5.96875,
+      1.617188
+     ],
+     "probs": [
+      0.000714,
+      0.001822,
+      0.000506,
+      0.996958
+     ],
+     "winner": "test_failure"
+    },
+    "rerun": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      -3.21875,
+      1.085938
+     ],
+     "probs": [
+      0.013325,
+      0.986675
+     ],
+     "winner": "false"
+    },
+    "caused_by_change": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      1.171875,
+      -2.8125
+     ],
+     "probs": [
+      0.981736,
+      0.018264
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "ci-build": {
+   "tokens": 639,
+   "timing_ms": {
+    "total_ms": 1142.0,
+    "encode_ms": 5.2,
+    "engine_ms": 909.1,
+    "engine_roundtrip_ms": 912.4,
+    "head_ms": 224.4
+   },
+   "answers": {
+    "failure": {
+     "options": [
+      "build_error",
+      "flaky",
+      "infra",
+      "test_failure"
+     ],
+     "logits": [
+      1.3125,
+      -5.3125,
+      -5.25,
+      -5.5
+     ],
+     "probs": [
+      0.996176,
+      0.001322,
+      0.001407,
+      0.001096
+     ],
+     "winner": "build_error"
+    },
+    "rerun": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      -3.734375,
+      1.117188
+     ],
+     "probs": [
+      0.007756,
+      0.992244
+     ],
+     "winner": "false"
+    },
+    "fix_effort": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3"
+     ],
+     "logits": [
+      -0.113281,
+      0.820312,
+      0.171875,
+      -1.820312
+     ],
+     "probs": [
+      0.197824,
+      0.503191,
+      0.263099,
+      0.035886
+     ],
+     "winner": "1"
+    }
+   }
+  },
+  "ci-infra": {
+   "tokens": 338,
+   "timing_ms": {
+    "total_ms": 640.3,
+    "encode_ms": 3.2,
+    "engine_ms": 509.9,
+    "engine_roundtrip_ms": 511.4,
+    "head_ms": 125.6
+   },
+   "answers": {
+    "failure": {
+     "options": [
+      "build_error",
+      "flaky",
+      "infra",
+      "test_failure"
+     ],
+     "logits": [
+      -1.46875,
+      -3.8125,
+      1.351562,
+      -5.5
+     ],
+     "probs": [
+      0.055879,
+      0.005363,
+      0.937767,
+      0.000992
+     ],
+     "winner": "infra"
+    },
+    "caused_by_change": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      0.671875,
+      -0.113281
+     ],
+     "probs": [
+      0.68679,
+      0.31321
+     ],
+     "winner": "true"
+    }
+   }
+  },
+  "review-comment": {
+   "tokens": 406,
+   "timing_ms": {
+    "total_ms": 685.8,
+    "encode_ms": 4.0,
+    "engine_ms": 643.5,
+    "engine_roundtrip_ms": 644.3,
+    "head_ms": 37.4
+   },
+   "answers": {
+    "tone": {
+     "options": [
+      "friendly",
+      "hostile",
+      "neutral"
+     ],
+     "logits": [
+      -5.15625,
+      -5.46875,
+      0.308594
+     ],
+     "probs": [
+      0.004202,
+      0.003074,
+      0.992723
+     ],
+     "winner": "neutral"
+    },
+    "blocking": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      0.882812,
+      -2.203125
+     ],
+     "probs": [
+      0.956309,
+      0.043691
+     ],
+     "winner": "true"
+    },
+    "specificity": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3"
+     ],
+     "logits": [
+      -4.375,
+      -1.59375,
+      0.773438,
+      2.265625
+     ],
+     "probs": [
+      0.001047,
+      0.016902,
+      0.180298,
+      0.801753
+     ],
+     "winner": "3"
+    }
+   }
+  },
+  "release-notes": {
+   "tokens": 444,
+   "timing_ms": {
+    "total_ms": 535.4,
+    "encode_ms": 2.9,
+    "engine_ms": 496.7,
+    "engine_roundtrip_ms": 497.7,
+    "head_ms": 34.8
+   },
+   "answers": {
+    "breaking": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      1.34375,
+      -3.390625
+     ],
+     "probs": [
+      0.991289,
+      0.008711
+     ],
+     "winner": "true"
+    },
+    "impact_halo": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3"
+     ],
+     "logits": [
+      -4.53125,
+      -3.125,
+      -0.458984,
+      1.125
+     ],
+     "probs": [
+      0.002858,
+      0.011664,
+      0.16776,
+      0.817718
+     ],
+     "winner": "3"
+    },
+    "headline": {
+     "options": [
+      "breaking",
+      "feature",
+      "fix",
+      "perf"
+     ],
+     "logits": [
+      0.492188,
+      -2.125,
+      -3.171875,
+      0.5625
+     ],
+     "probs": [
+      0.460516,
+      0.033621,
+      0.011802,
+      0.494061
+     ],
+     "winner": "perf"
+    }
+   }
+  },
+  "doc-constraints": {
+   "tokens": 680,
+   "timing_ms": {
+    "total_ms": 732.5,
+    "encode_ms": 3.0,
+    "engine_ms": 682.9,
+    "engine_roundtrip_ms": 685.1,
+    "head_ms": 44.4
+   },
+   "answers": {
+    "allows_restart": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      -4.25,
+      0.742188
+     ],
+     "probs": [
+      0.006745,
+      0.993255
+     ],
+     "winner": "false"
+    },
+    "budget": {
+     "options": [
+      "128",
+      "20",
+      "45",
+      "50"
+     ],
+     "logits": [
+      -5.28125,
+      -5.25,
+      1.453125,
+      -5.125
+     ],
+     "probs": [
+      0.001185,
+      0.001222,
+      0.996208,
+      0.001385
+     ],
+     "winner": "45"
+    },
+    "clarity": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "logits": [
+      -4.3125,
+      -3.15625,
+      0.039062,
+      0.03125,
+      -1.5
+     ],
+     "probs": [
+      0.0057,
+      0.018116,
+      0.442352,
+      0.43891,
+      0.094921
+     ],
+     "winner": "2"
+    }
+   }
+  },
+  "chat-sentiment": {
+   "tokens": 385,
+   "timing_ms": {
+    "total_ms": 437.9,
+    "encode_ms": 2.6,
+    "engine_ms": 404.1,
+    "engine_roundtrip_ms": 405.0,
+    "head_ms": 30.3
+   },
+   "answers": {
+    "sentiment": {
+     "options": [
+      "mixed",
+      "negative",
+      "positive"
+     ],
+     "logits": [
+      0.117188,
+      -4.90625,
+      0.851562
+     ],
+     "probs": [
+      0.323545,
+      0.00213,
+      0.674326
+     ],
+     "winner": "positive"
+    },
+    "complaint": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "logits": [
+      0.679688,
+      -1.8125
+     ],
+     "probs": [
+      0.923592,
+      0.076408
+     ],
+     "winner": "true"
+    },
+    "satisfaction": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "logits": [
+      -4.28125,
+      -4.0,
+      -2.84375,
+      1.046875,
+      -0.5625
+     ],
+     "probs": [
+      0.00394,
+      0.00522,
+      0.016589,
+      0.811868,
+      0.162384
+     ],
+     "winner": "3"
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,92 @@
+{
+ "host": "halo",
+ "tier": "balanced",
+ "request": {
+  "tokens": 2028,
+  "questions": 5
+ },
+ "lemonade": {
+  "model": "Qwen4-35B-A3B-MTP",
+  "before": {
+   "completion_tokens": 192,
+   "wall_s": 3.6,
+   "decode_tok_s": 54.6,
+   "wall_tok_s": 53.4
+  },
+  "during": {
+   "completion_tokens": 192,
+   "wall_s": 7.14,
+   "decode_tok_s": 27.3,
+   "wall_tok_s": 26.9
+  },
+  "bridge_requests_during": 5
+ },
+ "engine_start_to_first_answer_s": 9.3,
+ "memory": {
+  "engine_vmhwm_gib": 0.6,
+  "python_vmhwm_gib": 1.04,
+  "gpu_delta_gib": {
+   "card1.mem_info_gtt_used": 23.14,
+   "card1.mem_info_vram_used": 0.04
+  },
+  "memavailable_drop_gib": 23.3
+ },
+ "gpu_row": {
+  "label": "clef2-strata latency balanced",
+  "load_start": 3.640625,
+  "gate_waited_s": 510,
+  "gate_met": true,
+  "load_end": 3.66064453125
+ },
+ "backbone": {
+  "tier": "balanced",
+  "env": {
+   "STRATA_HALO_Q4": "1"
+  },
+  "flags": [
+   "--kv",
+   "fp16",
+   "--max-ctx",
+   "8192",
+   "--max-tokens",
+   "2048",
+   "--ple-io",
+   "mmap"
+  ],
+  "ple": "clef-2-PLE-Q8_0.gguf",
+  "revision": "de14b9a636680a3e8466562c7bd8ef4c5e6d4deb"
+ },
+ "first_request_ms": 8983.9,
+ "total_ms": {
+  "p50": 1414.7,
+  "p95": 1491.7,
+  "min": 1401.9,
+  "max": 1683.2
+ },
+ "engine_ms": {
+  "p50": 1338.6,
+  "p95": 1424.7,
+  "min": 1328.5,
+  "max": 1603.7
+ },
+ "engine_roundtrip_ms": {
+  "p50": 1341.0,
+  "p95": 1426.7,
+  "min": 1331.0,
+  "max": 1605.9
+ },
+ "head_ms": {
+  "p50": 68.9,
+  "p95": 81.5,
+  "min": 56.8,
+  "max": 82.4
+ },
+ "encode_ms": {
+  "p50": 4.7,
+  "p95": 5.5,
+  "min": 4.6,
+  "max": 5.5
+ },
+ "n": 30,
+ "k3_fires": false
+}

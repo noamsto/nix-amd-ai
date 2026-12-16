@@ -18,14 +18,14 @@ import numpy as np
 import torch
 
 import clefio
-from engine import Engine
+from engine import Engine, default_flags
 
 
 class Bridge:
-    def __init__(self, tier: str) -> None:
+    def __init__(self, tier: str, max_tokens: int = 2048) -> None:
         self.head = clefio.load_head(torch.bfloat16)
         self.lm_head = clefio.upstream_checkpoint().tensor("lm_head.weight")
-        self.engine = Engine(tier)
+        self.engine = Engine(tier, default_flags(tier, max_tokens))
 
     def decide(self, record: dict[str, Any]) -> tuple[Any, list[torch.Tensor], dict[str, float]]:
         start = time.perf_counter()
@@ -56,8 +56,9 @@ class Bridge:
         self.engine.close()
 
 
-def run(tier: str) -> None:
-    bridge = Bridge(tier)
+def run(tier: str, max_tokens: int) -> None:
+    """--max-tokens below a record's length splits it into prefill chunks (results/bridge-<tier>-mt<N>.json)."""
+    bridge = Bridge(tier, max_tokens)
     out: dict[str, Any] = {
         "meta": {"backbone": bridge.engine.describe(), "head": "JointSchemaHead BF16 on CPU, upstream lm_head rows"},
         "records": {},
@@ -73,7 +74,8 @@ def run(tier: str) -> None:
             print(f"{record['id']}: {len(encoded.input_ids)} tokens, {timing['total_ms']:.0f} ms", flush=True)
     finally:
         bridge.close()
-    (clefio.RESULTS / f"bridge-{tier}.json").write_text(json.dumps(out, indent=1) + "\n")
+    label = tier if max_tokens == 2048 else f"{tier}-mt{max_tokens}"
+    (clefio.RESULTS / f"bridge-{label}.json").write_text(json.dumps(out, indent=1) + "\n")
 
 
 def sanity(tier: str, hidden_dir: Path) -> None:
@@ -119,17 +121,43 @@ def sanity(tier: str, hidden_dir: Path) -> None:
     print(json.dumps(out, indent=1))
 
 
+def chunks(tier: str) -> None:
+    """Hidden states of the ~2K-token latency request in one chunk vs several, and vs a split 1-token tail."""
+    from bench import latency_record
+
+    ids = clefio.encode(latency_record()).input_ids
+    outputs = {}
+    for max_tokens in (2048, 256, len(ids) - 1):
+        with Engine(tier, default_flags(tier, max_tokens)) as engine:
+            outputs[max_tokens] = engine.hidden(ids)[0].astype(np.float64)
+    whole = outputs[2048]
+    rows = {}
+    for max_tokens, got in outputs.items():
+        cosine = (got * whole).sum(1) / (np.linalg.norm(got, axis=1) * np.linalg.norm(whole, axis=1))
+        rows[str(max_tokens)] = {
+            "bit_identical": bool(np.array_equal(got, whole)),
+            "min_cosine": float(cosine.min()),
+            "max_abs_diff": float(np.abs(got - whole).max()),
+        }
+    out = {"tier": tier, "tokens": len(ids), "against": "--max-tokens 2048 (one chunk)", "by_max_tokens": rows}
+    (clefio.RESULTS / f"chunking-{tier}.json").write_text(json.dumps(out, indent=1) + "\n")
+    print(json.dumps(out, indent=1))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["run", "sanity"])
+    parser.add_argument("command", choices=["run", "sanity", "chunks"])
     parser.add_argument("--tier", default="compact")
     parser.add_argument("--hidden-dir", type=Path)
     parser.add_argument("--threads", type=int, default=8)
+    parser.add_argument("--max-tokens", type=int, default=2048, help="prefill chunk size (run only)")
     args = parser.parse_args()
     torch.set_num_threads(args.threads)
     clefio.RESULTS.mkdir(exist_ok=True)
     if args.command == "run":
-        run(args.tier)
+        run(args.tier, args.max_tokens)
+    elif args.command == "chunks":
+        chunks(args.tier)
     else:
         sanity(args.tier, args.hidden_dir)
 

@@ -17,6 +17,7 @@ import statistics
 import threading
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -137,9 +138,9 @@ def main() -> None:
     }
 
     model = resident_model(args.lemonade)
-    result["lemonade"] = {"model": model, "before": lemonade_sample(args.lemonade, model)}
 
     with gpu_row(f"clef2-strata latency {args.tier}") as row:
+        result["lemonade"] = {"model": model, "before": lemonade_sample(args.lemonade, model)}
         before_gpu, before_avail = gpu_counters(), psutil.virtual_memory().available
         start = time.perf_counter()
         bridge = Bridge(args.tier)
@@ -157,12 +158,14 @@ def main() -> None:
                 while not stop.is_set():
                     looped.append(bridge.decide(record)[2]["total_ms"])
 
-            worker = threading.Thread(target=loop)
-            worker.start()
-            time.sleep(2)
-            result["lemonade"]["during"] = lemonade_sample(args.lemonade, model)
-            stop.set()
-            worker.join()
+            with ThreadPoolExecutor(1) as pool:
+                worker = pool.submit(loop)
+                try:
+                    time.sleep(2)
+                    result["lemonade"]["during"] = lemonade_sample(args.lemonade, model)
+                finally:
+                    stop.set()
+                worker.result()  # re-raises a bridge failure instead of reporting an idle bridge as loaded
             result["lemonade"]["bridge_requests_during"] = len(looped)
 
             engine = psutil.Process(bridge.engine.proc.pid)

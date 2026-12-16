@@ -14,7 +14,7 @@ match the reference? This directory holds the scripts, the record set and the ra
 | `clefio.py` | Snapshots, tokenizer check, zero-copy BF16 loader, head loader, scoring |
 | `engine.py` | A warm `strata-q4-lite --hidden -` process: ids in, `[P, 2048]` hidden states out |
 | `reference.py` | Reference: BF16 `Cloudflare/clef-2` on the CPU through Cloudflare's unmodified `ClefModel.forward` |
-| `bridge.py` | Strata hidden states into the BF16 head; `sanity` compares hidden states against the reference |
+| `bridge.py` | Strata hidden states into the BF16 head; `sanity` compares hidden states against the reference; `chunks` compares one-chunk and multi-chunk prefill |
 | `compare.py` | Winner agreement and probability deltas, bridge against reference |
 | `bench.py` | K3: warm latency, peak memory, lemonade decode speed before and during |
 
@@ -22,9 +22,24 @@ match the reference? This directory holds the scripts, the record set and the ra
 
 Weights go to the ambient Hugging Face cache: `Cloudflare/clef-2@0fe0dd34` (~112 GB) and, from
 `Xylolabs/clef-2-Strata@de14b9a6`, `clef-2-Balanced.strata`, `clef-2-Compact.strata`, `clef-2-PLE-Q8_0.gguf`, `joint_head*`,
-`joint_schema_model.py`, `config.json` and `tokenizer/`.
+`joint_schema_model.py`, `config.json` and `tokenizer/`. `shell.nix` sets `HF_HUB_OFFLINE=1` so that no script
+fetches 112 GB by accident. The download step turns it off inside `--run`; mkShell re-exports it, so setting it
+outside the shell has no effect.
 
 ```fish
+cd experiments/clef2-strata
+nix-shell shell.nix --run 'HF_HUB_OFFLINE=0 hf download Cloudflare/clef-2 \
+    --revision 0fe0dd34811ce7402715d7f37ea48ae3147394df'
+nix-shell shell.nix --run 'HF_HUB_OFFLINE=0 hf download Xylolabs/clef-2-Strata \
+    --revision de14b9a636680a3e8466562c7bd8ef4c5e6d4deb \
+    clef-2-Balanced.strata clef-2-Compact.strata clef-2-PLE-Q8_0.gguf \
+    joint_head.safetensors joint_head_config.json joint_schema_model.py \
+    config.json tokenizer/tiktoken.model tokenizer/tokenization_qwen4.py \
+    tokenizer/encoding_qwen4.py tokenizer/tokenizer_config.json \
+    tokenizer/processing_qwen4.py tokenizer/processor_config.json \
+    tokenizer/preprocessor_config.json tokenizer/generation_config.json \
+    tokenizer/video_preprocessor_config.json'
+cd ../..
 nix-build experiments/clef2-strata/engine.nix \
     --max-jobs 2 --cores 12 -o strata-hidden
 set -x STRATA_HIDDEN_BIN (realpath strata-hidden)/bin/strata-q4-lite
@@ -41,6 +56,11 @@ for tier in compact balanced
     nix-shell shell.nix --run "python bridge.py run --tier $tier"
     nix-shell shell.nix --run "python compare.py --tier $tier"
 end
+# Multi-chunk prefill: 256-token chunks, then one against many on ~2K tokens.
+nix-shell shell.nix \
+    --run 'python bridge.py run --tier balanced --max-tokens 256'
+nix-shell shell.nix --run 'python compare.py --tier balanced-mt256'
+nix-shell shell.nix --run 'python bridge.py chunks --tier balanced'
 nix-shell shell.nix --run 'python bench.py --tier balanced'
 ```
 

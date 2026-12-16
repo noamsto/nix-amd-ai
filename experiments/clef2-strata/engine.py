@@ -18,9 +18,12 @@ TIERS = {"compact": "clef-2-Compact.strata", "balanced": "clef-2-Balanced.strata
 PLE = "clef-2-PLE-Q8_0.gguf"
 # Fixed for every run (K1, K2 and K3 alike) and written into every result file.
 ENV = {"STRATA_HALO_Q4": "1"}
-FLAGS = ["--kv", "fp16", "--max-ctx", "8192", "--max-tokens", "2048"]
 # The Q8_0 PLE table is 21.8 GB: locked in RAM beside Compact, memory-mapped beside the larger tiers (45 GB budget).
 PLE_IO = {"compact": "ram", "balanced": "mmap", "ultra": "mmap"}
+
+
+def default_flags(tier: str, max_tokens: int = 2048) -> list[str]:
+    return ["--kv", "fp16", "--max-ctx", "8192", "--max-tokens", str(max_tokens), "--ple-io", PLE_IO[tier]]
 
 
 def binary() -> str:
@@ -33,7 +36,7 @@ def binary() -> str:
 class Engine:
     def __init__(self, tier: str = "compact", flags: list[str] | None = None) -> None:
         root = clefio.snapshot(clefio.STRATA, [TIERS[tier], PLE])
-        self.flags = [*FLAGS, "--ple-io", PLE_IO[tier]] if flags is None else list(flags)
+        self.flags = default_flags(tier) if flags is None else list(flags)
         self.argv = [binary(), "--model", str(root / TIERS[tier]), "--ple-gguf", str(root / PLE), *self.flags, "--hidden", "-"]
         self.tier = tier
         self.scratch = Path(tempfile.mkdtemp(prefix="clef2-hidden-"))
