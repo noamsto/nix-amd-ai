@@ -198,16 +198,21 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
          auto unregister = std::make_shared<AcceleratorRequestCompletionGuard>([this, request_id, cancellation_token] {
              cancellation_token->complete();
              unregister_active_request(request_id, cancellation_token);
-@@ -1150,7 +1217,7 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
+@@ -1150,8 +1217,11 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
      }
  
      auto admit_task = [this, process_task = std::move(process_task), route_proto, res_ptr, session,
 -                       is_chat, cancellation_token, key, request_use](bool async_resume) mutable -> bool {
+-        if (!running || cancellation_token->cancelled()) {
 +                       is_chat, cancellation_token, key, request_use, accepted_id, displaced](bool async_resume) mutable -> bool {
-         if (!running || cancellation_token->cancelled()) {
++        // A client that left is dropped here. One cancelled with POST /api/cancel
++        // is still connected, so it is admitted and answered by its handler.
++        const bool client_left = cancellation_token->cancelled() && !cancellation_token->cancelled_by_request.load();
++        if (!running || client_left) {
              cancellation_token->complete();
              session->close_connection();
-@@ -1186,6 +1253,8 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
+             return true;
+@@ -1186,6 +1256,8 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
          }
  
          if (admission == AcceleratorRequestCoordinator::Admission::queue_full) {
@@ -216,3 +221,22 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
              cancellation_token->complete();
              apply_error_response(*res_ptr, route_proto, flm::error_model::ErrorValue{
                  503,
+@@ -1200,7 +1272,8 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
+         }
+ 
+         // If the socket closed just before enqueue, its monitor could not yet remove it.
+-        if (cancellation_token->cancelled()) npu_request_coordinator_.cancel(cancellation_token.get());
++        if (cancellation_token->cancelled() && !cancellation_token->cancelled_by_request.load())
++            npu_request_coordinator_.cancel(cancellation_token.get());
+         header_print("🕒 ", "Accelerator busy, request queued (" +
+             std::to_string(npu_request_coordinator_.status().queued) + "/" +
+             std::to_string(npu_request_coordinator_.capacity()) + "): " + key);
+@@ -1223,7 +1296,7 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
+                     if (!is_async) *sync_ptr = false;
+                     return;
+                 }
+-                if (cancellation_token->cancelled()) {
++                if (cancellation_token->cancelled() && !cancellation_token->cancelled_by_request.load()) {
+                     cancellation_token->complete();
+                     session->close_connection();
+                     if (!is_async) *sync_ptr = true;

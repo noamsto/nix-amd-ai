@@ -179,11 +179,11 @@ stdenv.mkDerivation (finalAttrs: {
   #     runs or is dropped from the queue, register_active_request returns the
   #     token it displaced and a request refused for a full queue puts it back,
   #     and unregister_active_request erases a slot only while it still holds
-  #     that request's token. v1.0.16 closes the connection of a dequeued
-  #     cancelled request without answering; that stays for a client that left,
-  #     but a request cancelled with POST /api/cancel is still connected and
-  #     runs into the handler's own cancellation branch, which answers it with
-  #     the cancelled shape. AutoModel::_shared_insert checks the predicate
+  #     that request's token. v1.0.16 drops a cancelled request from the queue,
+  #     or closes its connection once dequeued, without answering; that stays
+  #     for a client that left, but a request cancelled with POST /api/cancel is
+  #     still connected, so it is admitted and runs into the handler's own
+  #     cancellation branch, which answers it with the cancelled shape. AutoModel::_shared_insert checks the predicate
   #     before any prefill, so the cancelled request never decodes. /api/cancel
   #     keeps its own random id and is not registered. Routes without a
   #     cancellation path (embeddings, System One, transcriptions) keep
@@ -274,12 +274,12 @@ stdenv.mkDerivation (finalAttrs: {
   # persistent accept error.
   # Dropped as merged in v1.0.16 (what to check in the v1.0.16 source):
   #   - accept-loop-rearm.patch (#202): HttpSession's constructor passes `ec`
-  #     to set_option (server.cpp 188, 190) and the accept handler reads
-  #     socket.remote_endpoint(ec) (server.cpp 869), so a connection reset in
-  #     the accept queue no longer throws; the slot is released by an owns_slot_
-  #     flag and release_slot() from the session destructor (server.cpp 185,
-  #     207, 211), so the leak is gone, and the patch's catch around session
-  #     setup would double-release it.
+  #     to both set_option calls and the do_accept handler reads
+  #     socket.remote_endpoint(ec), so a connection reset in the accept queue no
+  #     longer throws; the slot is released by an owns_slot_ flag and
+  #     release_slot() from the HttpSession destructor, so the leak is gone, and
+  #     the patch's catch around session setup would double-release it (all in
+  #     src/server/server.cpp).
   #   - cancel-keep-early.patch (#201): v1.0.16 has no
   #     cancellation_token->reset() anywhere; the per-request token is created
   #     at accept (WebServer::handle_request) and completed with
@@ -291,7 +291,7 @@ stdenv.mkDerivation (finalAttrs: {
   #     maps a decode fault to 500 server_error (error_model.hpp
   #     exception_error), and streaming /api/chat runs insert() then generate().
   #   - stream-error-body.patch (#199): HttpSession::abort_open_stream
-  #     (server.cpp 283) writes error_model::stream_abort_frames as the last
+  #     (src/server/server.cpp) writes error_model::stream_abort_frames as the last
   #     event of a stream that failed after its first chunk -- an error event
   #     then [DONE] on OpenAI routes, one {"error": "<message>"} line on Ollama
   #     routes, the string the old patch wrote -- and send_response and the

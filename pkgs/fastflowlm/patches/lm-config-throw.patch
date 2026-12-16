@@ -9,13 +9,14 @@ diff --git a/src/include/lm_config.hpp b/src/include/lm_config.hpp
  
  /// \brief read one parameter out of a config json
  /// \note Same semantics as JSON_GET (missing OR null falls back to the default),
-@@ -117,8 +118,7 @@ class LM_Config{
+@@ -117,8 +118,9 @@ class LM_Config{
              flm::file_access::ObserveOpen(config_path);
              std::ifstream file(config_path);
              if (!file.is_open()){
--                std::cerr << "Failed to open file: " << this->model_path << std::endl;
++                // the reason can reach a client, so the path stays in the log
+                 std::cerr << "Failed to open file: " << this->model_path << std::endl;
 -                exit(1);
-+                throw std::runtime_error("config.json is missing or unreadable in '" + this->model_path + "'");
++                throw std::runtime_error("config.json is missing or unreadable");
              }
              // read the json file as a string
              std::string json_str((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());

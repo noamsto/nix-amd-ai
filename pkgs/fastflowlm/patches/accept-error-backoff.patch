@@ -24,7 +24,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
 +                    // stays in the backlog, so it is accepted once the wait
 +                    // ends and a descriptor is available.
 +                    auto timer = std::make_shared<net::steady_timer>(
-+                        ioc, std::chrono::milliseconds(100));
++                        accept_strand_, std::chrono::milliseconds(100));
 +                    timer->async_wait([this, timer](const beast::error_code&) {
 +                        if (running) {
 +                            do_accept();
