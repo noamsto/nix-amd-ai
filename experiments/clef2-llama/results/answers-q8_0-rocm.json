@@ -1,0 +1,1428 @@
+{
+ "label": "q8_0-rocm",
+ "records": {
+  "issue-oom": {
+   "tokens": 583,
+   "seconds": 0.617,
+   "answers": {
+    "kind": {
+     "options": [
+      "bug",
+      "docs",
+      "feature",
+      "question"
+     ],
+     "probs": [
+      0.998026753856346,
+      0.0005328141314765773,
+      0.0006805895319070941,
+      0.0007598424802702354
+     ],
+     "winner": "bug"
+    },
+    "priority": {
+     "options": [
+      "p0",
+      "p1",
+      "p2",
+      "p3"
+     ],
+     "probs": [
+      0.1009431538294891,
+      0.17667588635879336,
+      0.7203961162507528,
+      0.0019848435609646276
+     ],
+     "winner": "p2"
+    },
+    "regression": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.9940768620948727,
+      0.005923137905127329
+     ],
+     "winner": "true"
+    }
+   },
+   "raw": {
+    "kind": {
+     "type": "choice",
+     "choice": "bug",
+     "probabilities": {
+      "bug": 0.998026753856346,
+      "docs": 0.0005328141314765773,
+      "feature": 0.0006805895319070941,
+      "question": 0.0007598424802702354
+     },
+     "confidence": 0.9973690051417946
+    },
+    "priority": {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "p0": 0.1009431538294891,
+      "p1": 0.17667588635879336,
+      "p2": 0.7203961162507528,
+      "p3": 0.0019848435609646276
+     },
+     "confidence": 0.6271948216676705
+    },
+    "regression": {
+     "type": "noul",
+     "noul": 0.9940768620948727
+    }
+   }
+  },
+  "issue-docs-port": {
+   "tokens": 477,
+   "seconds": 0.438,
+   "answers": {
+    "kind": {
+     "options": [
+      "bug",
+      "docs",
+      "feature",
+      "question"
+     ],
+     "probs": [
+      0.005933215738659542,
+      0.9932832718607729,
+      0.0003409749729730856,
+      0.0004425374275945131
+     ],
+     "winner": "docs"
+    },
+    "priority": {
+     "options": [
+      "p0",
+      "p1",
+      "p2",
+      "p3"
+     ],
+     "probs": [
+      0.004366558706752809,
+      0.04906119270125001,
+      0.6500375913426564,
+      0.29653465724934086
+     ],
+     "winner": "p2"
+    },
+    "has_repro": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.9598776173388289,
+      0.040122382661171074
+     ],
+     "winner": "true"
+    }
+   },
+   "raw": {
+    "kind": {
+     "type": "choice",
+     "choice": "docs",
+     "probabilities": {
+      "bug": 0.005933215738659542,
+      "docs": 0.9932832718607729,
+      "feature": 0.0003409749729730856,
+      "question": 0.0004425374275945131
+     },
+     "confidence": 0.9910443624810306
+    },
+    "priority": {
+     "type": "choice",
+     "choice": "p2",
+     "probabilities": {
+      "p0": 0.004366558706752809,
+      "p1": 0.04906119270125001,
+      "p2": 0.6500375913426564,
+      "p3": 0.29653465724934086
+     },
+     "confidence": 0.5333834551235418
+    },
+    "has_repro": {
+     "type": "noul",
+     "noul": 0.9598776173388289
+    }
+   }
+  },
+  "issue-feature-npu": {
+   "tokens": 489,
+   "seconds": 0.449,
+   "answers": {
+    "kind": {
+     "options": [
+      "bug",
+      "docs",
+      "feature",
+      "question"
+     ],
+     "probs": [
+      0.0015340958001126806,
+      0.0010693257956349825,
+      0.9664011086038574,
+      0.03099546980039494
+     ],
+     "winner": "feature"
+    },
+    "priority": {
+     "options": [
+      "p0",
+      "p1",
+      "p2",
+      "p3"
+     ],
+     "probs": [
+      0.0031937617323641934,
+      0.009014327216801517,
+      0.15890748534638915,
+      0.8288844257044451
+     ],
+     "winner": "p3"
+    },
+    "effort": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3"
+     ],
+     "probs": [
+      0.02432182598356348,
+      0.10233629299994569,
+      0.3935042105814199,
+      0.479837670435071
+     ],
+     "winner": "3"
+    }
+   },
+   "raw": {
+    "kind": {
+     "type": "choice",
+     "choice": "feature",
+     "probabilities": {
+      "bug": 0.0015340958001126806,
+      "docs": 0.0010693257956349825,
+      "feature": 0.9664011086038574,
+      "question": 0.03099546980039494
+     },
+     "confidence": 0.9552014781384766
+    },
+    "priority": {
+     "type": "choice",
+     "choice": "p3",
+     "probabilities": {
+      "p0": 0.0031937617323641934,
+      "p1": 0.009014327216801517,
+      "p2": 0.15890748534638915,
+      "p3": 0.8288844257044451
+     },
+     "confidence": 0.7718459009392601
+    },
+    "effort": {
+     "type": "score",
+     "score": 2.3288577254679987,
+     "legend": {
+      "0": "Trivial: minutes.",
+      "1": "Small: an hour or two.",
+      "2": "Medium: a day or two.",
+      "3": "Large: a week or more."
+     },
+     "probabilities": {
+      "0": 0.02432182598356348,
+      "1": 0.10233629299994569,
+      "2": 0.3935042105814199,
+      "3": 0.479837670435071
+     },
+     "confidence": 0.3288577254679983
+    }
+   }
+  },
+  "issue-question-flags": {
+   "tokens": 343,
+   "seconds": 0.372,
+   "answers": {
+    "kind": {
+     "options": [
+      "bug",
+      "docs",
+      "feature",
+      "question"
+     ],
+     "probs": [
+      0.002082779333160476,
+      0.12115170564090506,
+      0.05026948225266066,
+      0.8264960327732738
+     ],
+     "winner": "question"
+    },
+    "answerable_from_docs": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.5021318217081729,
+      0.49786817829182706
+     ],
+     "winner": "true"
+    }
+   },
+   "raw": {
+    "kind": {
+     "type": "choice",
+     "choice": "question",
+     "probabilities": {
+      "bug": 0.002082779333160476,
+      "docs": 0.12115170564090506,
+      "feature": 0.05026948225266066,
+      "question": 0.8264960327732738
+     },
+     "confidence": 0.7686613770310317
+    },
+    "answerable_from_docs": {
+     "type": "noul",
+     "noul": 0.5021318217081729
+    }
+   }
+  },
+  "issue-security": {
+   "tokens": 618,
+   "seconds": 0.603,
+   "answers": {
+    "kind": {
+     "options": [
+      "bug",
+      "docs",
+      "feature",
+      "question"
+     ],
+     "probs": [
+      0.22642419081177192,
+      0.0460801068057856,
+      0.7046996076178655,
+      0.022796094764576832
+     ],
+     "winner": "feature"
+    },
+    "priority": {
+     "options": [
+      "p0",
+      "p1",
+      "p2",
+      "p3"
+     ],
+     "probs": [
+      0.7498609242271661,
+      0.015296218280500814,
+      0.2315558104304565,
+      0.0032870470618765104
+     ],
+     "winner": "p0"
+    },
+    "severity": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "probs": [
+      0.002677727281678428,
+      0.0037980296271603446,
+      0.010072701857437475,
+      0.11949702082884782,
+      0.8639545204048759
+     ],
+     "winner": "4"
+    },
+    "security": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.9938694895631482,
+      0.006130510436851755
+     ],
+     "winner": "true"
+    }
+   },
+   "raw": {
+    "kind": {
+     "type": "choice",
+     "choice": "feature",
+     "probabilities": {
+      "bug": 0.22642419081177192,
+      "docs": 0.0460801068057856,
+      "feature": 0.7046996076178655,
+      "question": 0.022796094764576832
+     },
+     "confidence": 0.6062661434904874
+    },
+    "priority": {
+     "type": "choice",
+     "choice": "p0",
+     "probabilities": {
+      "p0": 0.7498609242271661,
+      "p1": 0.015296218280500814,
+      "p2": 0.2315558104304565,
+      "p3": 0.0032870470618765104
+     },
+     "confidence": 0.6664812323028881
+    },
+    "severity": {
+     "type": "score",
+     "score": 3.838252577448082,
+     "legend": {
+      "0": "No impact.",
+      "1": "Minor annoyance.",
+      "2": "Noticeable degradation.",
+      "3": "Serious problem for some users.",
+      "4": "Critical problem for most users."
+     },
+     "probabilities": {
+      "0": 0.002677727281678428,
+      "1": 0.0037980296271603446,
+      "2": 0.010072701857437475,
+      "3": 0.11949702082884782,
+      "4": 0.8639545204048759
+     },
+     "confidence": 0.8652104812067354
+    },
+    "security": {
+     "type": "noul",
+     "noul": 0.9938694895631482
+    }
+   }
+  },
+  "issue-vague": {
+   "tokens": 384,
+   "seconds": 0.369,
+   "answers": {
+    "kind": {
+     "options": [
+      "bug",
+      "docs",
+      "feature",
+      "question"
+     ],
+     "probs": [
+      0.9935389315132409,
+      0.001552215022171664,
+      0.001614161379972118,
+      0.003294692084615488
+     ],
+     "winner": "bug"
+    },
+    "has_repro": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.021224668499112816,
+      0.9787753315008871
+     ],
+     "winner": "false"
+    },
+    "needs_info": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.9825585857834094,
+      0.017441414216590623
+     ],
+     "winner": "true"
+    }
+   },
+   "raw": {
+    "kind": {
+     "type": "choice",
+     "choice": "bug",
+     "probabilities": {
+      "bug": 0.9935389315132409,
+      "docs": 0.001552215022171664,
+      "feature": 0.001614161379972118,
+      "question": 0.003294692084615488
+     },
+     "confidence": 0.9913852420176545
+    },
+    "has_repro": {
+     "type": "noul",
+     "noul": 0.021224668499112816
+    },
+    "needs_info": {
+     "type": "noul",
+     "noul": 0.9825585857834094
+    }
+   }
+  },
+  "pane-perm": {
+   "tokens": 425,
+   "seconds": 0.395,
+   "answers": {
+    "pane_state": {
+     "options": [
+      "blocked_permission",
+      "crashed",
+      "idle_done",
+      "waiting_input",
+      "working"
+     ],
+     "probs": [
+      0.5015927946603985,
+      0.00031373582815875456,
+      0.00034148113495801973,
+      0.49195860874965275,
+      0.00579337962683205
+     ],
+     "winner": "blocked_permission"
+    },
+    "needs_human": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.9843397181563378,
+      0.015660281843662194
+     ],
+     "winner": "true"
+    }
+   },
+   "raw": {
+    "pane_state": {
+     "type": "choice",
+     "choice": "blocked_permission",
+     "probabilities": {
+      "blocked_permission": 0.5015927946603985,
+      "crashed": 0.00031373582815875456,
+      "idle_done": 0.00034148113495801973,
+      "waiting_input": 0.49195860874965275,
+      "working": 0.00579337962683205
+     },
+     "confidence": 0.3769909933254981
+    },
+    "needs_human": {
+     "type": "noul",
+     "noul": 0.9843397181563378
+    }
+   }
+  },
+  "pane-working": {
+   "tokens": 520,
+   "seconds": 0.534,
+   "answers": {
+    "pane_state": {
+     "options": [
+      "blocked_permission",
+      "crashed",
+      "idle_done",
+      "waiting_input",
+      "working"
+     ],
+     "probs": [
+      0.0018063357782599867,
+      0.0009422253255342016,
+      0.030606818138210423,
+      0.0016226283727400655,
+      0.9650219923852553
+     ],
+     "winner": "working"
+    },
+    "needs_human": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.015557006323368566,
+      0.9844429936766315
+     ],
+     "winner": "false"
+    },
+    "progress": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3"
+     ],
+     "probs": [
+      0.010959909392878301,
+      0.16339598711977354,
+      0.6081573870925226,
+      0.2174867163948256
+     ],
+     "winner": "2"
+    }
+   },
+   "raw": {
+    "pane_state": {
+     "type": "choice",
+     "choice": "working",
+     "probabilities": {
+      "blocked_permission": 0.0018063357782599867,
+      "crashed": 0.0009422253255342016,
+      "idle_done": 0.030606818138210423,
+      "waiting_input": 0.0016226283727400655,
+      "working": 0.9650219923852553
+     },
+     "confidence": 0.9562774904815691
+    },
+    "needs_human": {
+     "type": "noul",
+     "noul": 0.015557006323368566
+    },
+    "progress": {
+     "type": "score",
+     "score": 2.0321709104892958,
+     "legend": {
+      "0": "None.",
+      "1": "Little.",
+      "2": "Steady.",
+      "3": "Rapid."
+     },
+     "probabilities": {
+      "0": 0.010959909392878301,
+      "1": 0.16339598711977354,
+      "2": 0.6081573870925226,
+      "3": 0.2174867163948256
+     },
+     "confidence": 0.5971974776996443
+    }
+   }
+  },
+  "pane-question": {
+   "tokens": 384,
+   "seconds": 0.391,
+   "answers": {
+    "pane_state": {
+     "options": [
+      "blocked_permission",
+      "crashed",
+      "idle_done",
+      "waiting_input",
+      "working"
+     ],
+     "probs": [
+      0.0007555039310437969,
+      0.0002992675940826625,
+      0.002933806717748645,
+      0.9948691261904263,
+      0.001142295566698449
+     ],
+     "winner": "waiting_input"
+    },
+    "needs_human": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.9943327702500209,
+      0.00566722974997913
+     ],
+     "winner": "true"
+    }
+   },
+   "raw": {
+    "pane_state": {
+     "type": "choice",
+     "choice": "waiting_input",
+     "probabilities": {
+      "blocked_permission": 0.0007555039310437969,
+      "crashed": 0.0002992675940826625,
+      "idle_done": 0.002933806717748645,
+      "waiting_input": 0.9948691261904263,
+      "working": 0.001142295566698449
+     },
+     "confidence": 0.993586407738033
+    },
+    "needs_human": {
+     "type": "noul",
+     "noul": 0.9943327702500209
+    }
+   }
+  },
+  "pane-done": {
+   "tokens": 485,
+   "seconds": 0.461,
+   "answers": {
+    "pane_state": {
+     "options": [
+      "blocked_permission",
+      "crashed",
+      "idle_done",
+      "waiting_input",
+      "working"
+     ],
+     "probs": [
+      0.00042778154376949424,
+      0.00020920935696298448,
+      0.9972819360342325,
+      0.0002999124396250203,
+      0.0017811606254100278
+     ],
+     "winner": "idle_done"
+    },
+    "needs_human": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.0071521910641069355,
+      0.9928478089358931
+     ],
+     "winner": "false"
+    },
+    "success": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.9933723107163255,
+      0.0066276892836745205
+     ],
+     "winner": "true"
+    }
+   },
+   "raw": {
+    "pane_state": {
+     "type": "choice",
+     "choice": "idle_done",
+     "probabilities": {
+      "blocked_permission": 0.00042778154376949424,
+      "crashed": 0.00020920935696298448,
+      "idle_done": 0.9972819360342325,
+      "waiting_input": 0.0002999124396250203,
+      "working": 0.0017811606254100278
+     },
+     "confidence": 0.9966024200427905
+    },
+    "needs_human": {
+     "type": "noul",
+     "noul": 0.0071521910641069355
+    },
+    "success": {
+     "type": "noul",
+     "noul": 0.9933723107163255
+    }
+   }
+  },
+  "pane-crash": {
+   "tokens": 461,
+   "seconds": 0.433,
+   "answers": {
+    "pane_state": {
+     "options": [
+      "blocked_permission",
+      "crashed",
+      "idle_done",
+      "waiting_input",
+      "working"
+     ],
+     "probs": [
+      0.000578334281642634,
+      0.993369950360326,
+      0.0028309709507676286,
+      0.0009354931175757205,
+      0.002285251289688022
+     ],
+     "winner": "crashed"
+    },
+    "cause": {
+     "options": [
+      "code_bug",
+      "memory",
+      "missing_file",
+      "network",
+      "permission"
+     ],
+     "probs": [
+      0.006855881852339897,
+      0.9902032087824264,
+      0.0008776540753101747,
+      0.0010861389391663933,
+      0.0009771163507570808
+     ],
+     "winner": "memory"
+    }
+   },
+   "raw": {
+    "pane_state": {
+     "type": "choice",
+     "choice": "crashed",
+     "probabilities": {
+      "blocked_permission": 0.000578334281642634,
+      "crashed": 0.993369950360326,
+      "idle_done": 0.0028309709507676286,
+      "waiting_input": 0.0009354931175757205,
+      "working": 0.002285251289688022
+     },
+     "confidence": 0.9917124379504074
+    },
+    "cause": {
+     "type": "choice",
+     "choice": "memory",
+     "probabilities": {
+      "code_bug": 0.006855881852339897,
+      "memory": 0.9902032087824264,
+      "missing_file": 0.0008776540753101747,
+      "network": 0.0010861389391663933,
+      "permission": 0.0009771163507570808
+     },
+     "confidence": 0.9877540109780331
+    }
+   }
+  },
+  "pane-ambiguous": {
+   "tokens": 449,
+   "seconds": 0.422,
+   "answers": {
+    "pane_state": {
+     "options": [
+      "blocked_permission",
+      "crashed",
+      "idle_done",
+      "waiting_input",
+      "working"
+     ],
+     "probs": [
+      0.0011401406405727207,
+      0.0010532998926136104,
+      0.005115165350014132,
+      0.0022181864214115754,
+      0.9904732076953878
+     ],
+     "winner": "working"
+    },
+    "needs_human": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.01210911291662217,
+      0.9878908870833778
+     ],
+     "winner": "false"
+    },
+    "wasteful": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.3060215150927963,
+      0.6939784849072037
+     ],
+     "winner": "false"
+    }
+   },
+   "raw": {
+    "pane_state": {
+     "type": "choice",
+     "choice": "working",
+     "probabilities": {
+      "blocked_permission": 0.0011401406405727207,
+      "crashed": 0.0010532998926136104,
+      "idle_done": 0.005115165350014132,
+      "waiting_input": 0.0022181864214115754,
+      "working": 0.9904732076953878
+     },
+     "confidence": 0.9880915096192346
+    },
+    "needs_human": {
+     "type": "noul",
+     "noul": 0.01210911291662217
+    },
+    "wasteful": {
+     "type": "noul",
+     "noul": 0.3060215150927963
+    }
+   }
+  },
+  "ci-502": {
+   "tokens": 668,
+   "seconds": 0.636,
+   "answers": {
+    "failure": {
+     "options": [
+      "build_error",
+      "flaky",
+      "infra",
+      "test_failure"
+     ],
+     "probs": [
+      0.012624106916187379,
+      0.9696629498845548,
+      0.01601944306126957,
+      0.0016935001379880825
+     ],
+     "winner": "flaky"
+    },
+    "rerun": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.9234181044177231,
+      0.0765818955822769
+     ],
+     "winner": "true"
+    }
+   },
+   "raw": {
+    "failure": {
+     "type": "choice",
+     "choice": "flaky",
+     "probabilities": {
+      "build_error": 0.012624106916187379,
+      "flaky": 0.9696629498845548,
+      "infra": 0.01601944306126957,
+      "test_failure": 0.0016935001379880825
+     },
+     "confidence": 0.959550599846073
+    },
+    "rerun": {
+     "type": "noul",
+     "noul": 0.9234181044177231
+    }
+   }
+  },
+  "ci-test": {
+   "tokens": 633,
+   "seconds": 0.633,
+   "answers": {
+    "failure": {
+     "options": [
+      "build_error",
+      "flaky",
+      "infra",
+      "test_failure"
+     ],
+     "probs": [
+      0.0006811395565711304,
+      0.001954162607612567,
+      0.00050492109543286,
+      0.9968597767403835
+     ],
+     "winner": "test_failure"
+    },
+    "rerun": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.01311578457081164,
+      0.9868842154291884
+     ],
+     "winner": "false"
+    },
+    "caused_by_change": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.9822208631876632,
+      0.017779136812336782
+     ],
+     "winner": "true"
+    }
+   },
+   "raw": {
+    "failure": {
+     "type": "choice",
+     "choice": "test_failure",
+     "probabilities": {
+      "build_error": 0.0006811395565711304,
+      "flaky": 0.001954162607612567,
+      "infra": 0.00050492109543286,
+      "test_failure": 0.9968597767403835
+     },
+     "confidence": 0.9958130356538447
+    },
+    "rerun": {
+     "type": "noul",
+     "noul": 0.01311578457081164
+    },
+    "caused_by_change": {
+     "type": "noul",
+     "noul": 0.9822208631876632
+    }
+   }
+  },
+  "ci-build": {
+   "tokens": 639,
+   "seconds": 0.617,
+   "answers": {
+    "failure": {
+     "options": [
+      "build_error",
+      "flaky",
+      "infra",
+      "test_failure"
+     ],
+     "probs": [
+      0.9955253531743972,
+      0.0014199055239593735,
+      0.0019468926742092676,
+      0.0011078486274341815
+     ],
+     "winner": "build_error"
+    },
+    "rerun": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.008084953060687171,
+      0.9919150469393129
+     ],
+     "winner": "false"
+    },
+    "fix_effort": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3"
+     ],
+     "probs": [
+      0.17136677543541426,
+      0.4966399037736759,
+      0.29045407507159954,
+      0.041539245719310204
+     ],
+     "winner": "1"
+    }
+   },
+   "raw": {
+    "failure": {
+     "type": "choice",
+     "choice": "build_error",
+     "probabilities": {
+      "build_error": 0.9955253531743972,
+      "flaky": 0.0014199055239593735,
+      "infra": 0.0019468926742092676,
+      "test_failure": 0.0011078486274341815
+     },
+     "confidence": 0.9940338042325295
+    },
+    "rerun": {
+     "type": "noul",
+     "noul": 0.008084953060687171
+    },
+    "fix_effort": {
+     "type": "score",
+     "score": 1.2021657910748056,
+     "legend": {
+      "0": "Trivial.",
+      "1": "Small.",
+      "2": "Moderate.",
+      "3": "Large."
+     },
+     "probabilities": {
+      "0": 0.17136677543541426,
+      "1": 0.4966399037736759,
+      "2": 0.29045407507159954,
+      "3": 0.041539245719310204
+     },
+     "confidence": 0.4551006580543657
+    }
+   }
+  },
+  "ci-infra": {
+   "tokens": 338,
+   "seconds": 0.349,
+   "answers": {
+    "failure": {
+     "options": [
+      "build_error",
+      "flaky",
+      "infra",
+      "test_failure"
+     ],
+     "probs": [
+      0.10392791709973313,
+      0.006951520186932165,
+      0.8881217211791321,
+      0.0009988415342026455
+     ],
+     "winner": "infra"
+    },
+    "caused_by_change": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.6414070529375963,
+      0.35859294706240374
+     ],
+     "winner": "true"
+    }
+   },
+   "raw": {
+    "failure": {
+     "type": "choice",
+     "choice": "infra",
+     "probabilities": {
+      "build_error": 0.10392791709973313,
+      "flaky": 0.006951520186932165,
+      "infra": 0.8881217211791321,
+      "test_failure": 0.0009988415342026455
+     },
+     "confidence": 0.8508289615721761
+    },
+    "caused_by_change": {
+     "type": "noul",
+     "noul": 0.6414070529375963
+    }
+   }
+  },
+  "review-comment": {
+   "tokens": 406,
+   "seconds": 0.382,
+   "answers": {
+    "tone": {
+     "options": [
+      "friendly",
+      "hostile",
+      "neutral"
+     ],
+     "probs": [
+      0.0037717779010939347,
+      0.003278904662661194,
+      0.9929493174362448
+     ],
+     "winner": "neutral"
+    },
+    "blocking": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.9571021033105935,
+      0.04289789668940647
+     ],
+     "winner": "true"
+    },
+    "specificity": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3"
+     ],
+     "probs": [
+      0.0012918819092985385,
+      0.018951076478660258,
+      0.1794749817483161,
+      0.8002820598637251
+     ],
+     "winner": "3"
+    }
+   },
+   "raw": {
+    "tone": {
+     "type": "choice",
+     "choice": "neutral",
+     "probabilities": {
+      "friendly": 0.0037717779010939347,
+      "hostile": 0.003278904662661194,
+      "neutral": 0.9929493174362448
+     },
+     "confidence": 0.9894239761543671
+    },
+    "blocking": {
+     "type": "noul",
+     "noul": 0.9571021033105935
+    },
+    "specificity": {
+     "type": "score",
+     "score": 2.7787472195664678,
+     "legend": {
+      "0": "Vague.",
+      "1": "Somewhat specific.",
+      "2": "Specific.",
+      "3": "Specific with a concrete fix."
+     },
+     "probabilities": {
+      "0": 0.0012918819092985385,
+      "1": 0.018951076478660258,
+      "2": 0.1794749817483161,
+      "3": 0.8002820598637251
+     },
+     "confidence": 0.7787472195664678
+    }
+   }
+  },
+  "release-notes": {
+   "tokens": 444,
+   "seconds": 0.427,
+   "answers": {
+    "breaking": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.9908857105639385,
+      0.009114289436061518
+     ],
+     "winner": "true"
+    },
+    "impact_halo": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3"
+     ],
+     "probs": [
+      0.0024978020975002725,
+      0.013425024612631224,
+      0.15611940978944952,
+      0.8279577635004189
+     ],
+     "winner": "3"
+    },
+    "headline": {
+     "options": [
+      "breaking",
+      "feature",
+      "fix",
+      "perf"
+     ],
+     "probs": [
+      0.36840142090128736,
+      0.031985867129291544,
+      0.009769794917844517,
+      0.5898429170515765
+     ],
+     "winner": "perf"
+    }
+   },
+   "raw": {
+    "breaking": {
+     "type": "noul",
+     "noul": 0.9908857105639385
+    },
+    "impact_halo": {
+     "type": "score",
+     "score": 2.8095371346927873,
+     "legend": {
+      "0": "Irrelevant.",
+      "1": "Slightly relevant.",
+      "2": "Relevant.",
+      "3": "Very relevant."
+     },
+     "probabilities": {
+      "0": 0.0024978020975002725,
+      "1": 0.013425024612631224,
+      "2": 0.15611940978944952,
+      "3": 0.8279577635004189
+     },
+     "confidence": 0.8095371346927872
+    },
+    "headline": {
+     "type": "choice",
+     "choice": "perf",
+     "probabilities": {
+      "breaking": 0.36840142090128736,
+      "feature": 0.031985867129291544,
+      "fix": 0.009769794917844517,
+      "perf": 0.5898429170515765
+     },
+     "confidence": 0.4531238894021021
+    }
+   }
+  },
+  "doc-constraints": {
+   "tokens": 680,
+   "seconds": 0.693,
+   "answers": {
+    "allows_restart": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.006450653147197725,
+      0.9935493468528023
+     ],
+     "winner": "false"
+    },
+    "budget": {
+     "options": [
+      "128",
+      "20",
+      "45",
+      "50"
+     ],
+     "probs": [
+      0.0011476697687588808,
+      0.0011162900851355837,
+      0.9964251163649704,
+      0.0013109237811352078
+     ],
+     "winner": "45"
+    },
+    "clarity": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "probs": [
+      0.004869461605755189,
+      0.017281036354257498,
+      0.42371626433574006,
+      0.44689194416245437,
+      0.10724129354179299
+     ],
+     "winner": "3"
+    }
+   },
+   "raw": {
+    "allows_restart": {
+     "type": "noul",
+     "noul": 0.006450653147197725
+    },
+    "budget": {
+     "type": "choice",
+     "choice": "45",
+     "probabilities": {
+      "128": 0.0011476697687588808,
+      "20": 0.0011162900851355837,
+      "45": 0.9964251163649704,
+      "50": 0.0013109237811352078
+     },
+     "confidence": 0.9952334884866273
+    },
+    "clarity": {
+     "type": "score",
+     "score": 2.634354571680273,
+     "legend": {
+      "0": "Unusable.",
+      "1": "Poor.",
+      "2": "Acceptable.",
+      "3": "Good.",
+      "4": "Excellent."
+     },
+     "probabilities": {
+      "0": 0.004869461605755189,
+      "1": 0.017281036354257498,
+      "2": 0.42371626433574006,
+      "3": 0.44689194416245437,
+      "4": 0.10724129354179299
+     },
+     "confidence": 0.5165599871639054
+    }
+   }
+  },
+  "chat-sentiment": {
+   "tokens": 385,
+   "seconds": 0.387,
+   "answers": {
+    "sentiment": {
+     "options": [
+      "mixed",
+      "negative",
+      "positive"
+     ],
+     "probs": [
+      0.33383051132775743,
+      0.0020647339634816487,
+      0.6641047547087608
+     ],
+     "winner": "positive"
+    },
+    "complaint": {
+     "options": [
+      "true",
+      "false"
+     ],
+     "probs": [
+      0.8924457573624047,
+      0.10755424263759528
+     ],
+     "winner": "true"
+    },
+    "satisfaction": {
+     "options": [
+      "0",
+      "1",
+      "2",
+      "3",
+      "4"
+     ],
+     "probs": [
+      0.0036715468896376616,
+      0.004488580532052396,
+      0.0161213672312472,
+      0.7963485172881356,
+      0.1793699880589271
+     ],
+     "winner": "3"
+    }
+   },
+   "raw": {
+    "sentiment": {
+     "type": "choice",
+     "choice": "positive",
+     "probabilities": {
+      "mixed": 0.33383051132775743,
+      "negative": 0.0020647339634816487,
+      "positive": 0.6641047547087608
+     },
+     "confidence": 0.49615713206314127
+    },
+    "complaint": {
+     "type": "noul",
+     "noul": 0.8924457573624047
+    },
+    "satisfaction": {
+     "type": "score",
+     "score": 3.1432568190946624,
+     "legend": {
+      "0": "Very dissatisfied.",
+      "1": "Dissatisfied.",
+      "2": "Neutral.",
+      "3": "Satisfied.",
+      "4": "Very satisfied."
+     },
+     "probabilities": {
+      "0": 0.0036715468896376616,
+      "1": 0.004488580532052396,
+      "2": 0.0161213672312472,
+      "3": 0.7963485172881356,
+      "4": 0.1793699880589271
+     },
+     "confidence": 0.8204307024806733
+    }
+   }
+  }
+ }
+}
