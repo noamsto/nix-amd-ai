@@ -33,6 +33,8 @@ let
       huggingface-hub
       numpy
       tiktoken
+      # tokenization_qwen4.py imports it lazily, but trust_remote_code's import check requires it.
+      xgrammar
       psutil
     ]);
 in
