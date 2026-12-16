@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import socket
 import sys
 import threading
 import unittest
@@ -101,6 +102,10 @@ class Validation(unittest.TestCase):
         self.rejects({"model": "clef-2", "state": {}, "questions": {"q": {"type": "choice", "criteria": {}}}}, "choice criteria")
         self.rejects({"model": "clef-2", "state": {}, "questions": {"q": {"type": "score", "criteria": {"a": 1}}}}, "score criteria")
         self.rejects({**SAMPLE, "images": ["data:image/png;base64,AA=="]}, "no vision path")
+        self.rejects({"model": "clef-2", "state": {}, "questions": {"q": {"type": "choice", "criteria": {"a": 1}}}}, "must be strings")
+        self.rejects({"model": "clef-2", "state": {}, "questions": {"q": {"type": "score", "criteria": [None]}}}, "must be strings")
+        self.rejects({"model": "clef-2", "state": {}, "questions": {"q": {"type": "noul", "criteria": ["yes"]}}}, "noul criteria")
+        self.rejects({"model": "clef-2", "state": {}, "questions": {"q": {"type": "noul", "instructions": 3}}}, "instructions")
 
 
 class Scheduling(unittest.TestCase):
@@ -228,8 +233,30 @@ class Http(unittest.TestCase):
         self.backend.fail_next = True
         status, body, _ = self.call("/v1/systemone", json.dumps(SAMPLE).encode())
         self.assertEqual(status, 500)
-        self.assertIn("RuntimeError", body["error"])
+        self.assertEqual(body["error"], "internal error (RuntimeError)")
         self.assertEqual(self.call("/v1/systemone", json.dumps(SAMPLE).encode())[0], 200)
+
+    def raw(self, head: bytes) -> bytes:
+        with socket.create_connection(self.httpd.server_address, timeout=10) as conn:
+            conn.sendall(head)
+            return conn.recv(65536)
+
+    def test_bad_content_length(self) -> None:
+        for length in (b"-1", b"abc"):
+            reply = self.raw(b"POST /v1/systemone HTTP/1.1\r\nHost: x\r\nContent-Length: " + length + b"\r\n\r\n")
+            self.assertTrue(reply.startswith(b"HTTP/1.1 400"), reply)
+
+    def test_oversize_body_closes_connection(self) -> None:
+        # The unread body must not be served as a second request on the same connection.
+        smuggled = b"GET /health HTTP/1.1\r\nHost: x\r\n\r\n"
+        head = b"POST /v1/systemone HTTP/1.1\r\nHost: x\r\nContent-Length: %d\r\n\r\n" % (server.MAX_BODY_BYTES + 1)
+        with socket.create_connection(self.httpd.server_address, timeout=10) as conn:
+            conn.sendall(head + smuggled)
+            replies = b""
+            while chunk := conn.recv(65536):
+                replies += chunk
+        self.assertTrue(replies.startswith(b"HTTP/1.1 413"), replies)
+        self.assertEqual(replies.count(b"HTTP/1.1 "), 1, replies)
 
     def test_queue_full_sets_retry_after(self) -> None:
         self.scheduler.max_queue = 0

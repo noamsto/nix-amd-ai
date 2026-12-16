@@ -105,7 +105,7 @@ A `score` answer is `{"score": <expected level>, "confidence", "legend", "probab
 | 400 | Invalid body, or images/videos (there is no vision path) |
 | 413 | Body over 1 MiB, or a schema that alone exceeds `--max-ctx` (8192 tokens). A longer `state` is cut and `usage.truncated` is set |
 | 503 + `Retry-After` | Queue full, or the wait passes `--queue-timeout` |
-| 500 | The engine failed; it is restarted on the next request |
+| 500 | The engine failed, or ran past `--engine-timeout` (300 s) and was killed; it is restarted on the next request |
 
 ## Sharing the iGPU
 

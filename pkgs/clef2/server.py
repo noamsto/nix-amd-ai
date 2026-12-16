@@ -14,7 +14,6 @@ and validation layers run (and are tested) with plain python3.
 from __future__ import annotations
 
 import argparse
-import contextlib
 import hashlib
 import importlib
 import importlib.util
@@ -65,11 +64,18 @@ def validate(request: Any) -> None:
     for question_id, question in questions.items():
         if not isinstance(question, dict) or question.get("type") not in QUESTION_TYPES:
             raise RequestError(HTTPStatus.BAD_REQUEST, f"{question_id}: type must be noul, choice, or score")
+        if not isinstance(question.get("instructions", ""), str):
+            raise RequestError(HTTPStatus.BAD_REQUEST, f"{question_id}: instructions must be a string")
         criteria = question.get("criteria")
         if question["type"] == "choice" and not (isinstance(criteria, dict) and criteria):
             raise RequestError(HTTPStatus.BAD_REQUEST, f"{question_id}: choice criteria must be a non-empty object")
         if question["type"] == "score" and not (isinstance(criteria, list) and criteria):
             raise RequestError(HTTPStatus.BAD_REQUEST, f"{question_id}: score criteria must be a non-empty list")
+        if question["type"] == "noul" and criteria is not None and not isinstance(criteria, dict):
+            raise RequestError(HTTPStatus.BAD_REQUEST, f"{question_id}: noul criteria must be an object")
+        texts = criteria.values() if isinstance(criteria, dict) else criteria or []
+        if not all(isinstance(text, str) for text in texts):
+            raise RequestError(HTTPStatus.BAD_REQUEST, f"{question_id}: criteria descriptions must be strings")
 
 
 class Backend(Protocol):
@@ -203,7 +209,12 @@ def handler_for(service: Service) -> type[BaseHTTPRequestHandler]:
                 self.reply(HTTPStatus.NOT_FOUND, {"error": "not found"})
                 return
             try:
-                length = int(self.headers.get("Content-Length") or 0)
+                try:
+                    length = int(self.headers.get("Content-Length") or 0)
+                except ValueError:
+                    raise RequestError(HTTPStatus.BAD_REQUEST, "bad Content-Length") from None
+                if length < 0:
+                    raise RequestError(HTTPStatus.BAD_REQUEST, "bad Content-Length")
                 if length > MAX_BODY_BYTES:
                     raise RequestError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, f"body over {MAX_BODY_BYTES} bytes")
                 try:
@@ -212,10 +223,13 @@ def handler_for(service: Service) -> type[BaseHTTPRequestHandler]:
                     raise RequestError(HTTPStatus.BAD_REQUEST, f"invalid JSON: {error}") from error
                 self.reply(HTTPStatus.OK, service.decide(request))
             except RequestError as error:
+                # An error raised before the body is read leaves it on a keep-alive socket, where it would be
+                # parsed as the next request.
+                self.close_connection = True
                 self.reply(error.status, {"error": str(error)}, error.retry_after)
             except Exception as error:
                 log.exception("decision failed")
-                self.reply(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"{type(error).__name__}: {error}"})
+                self.reply(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"internal error ({type(error).__name__})"})
 
     return Handler
 
@@ -275,6 +289,7 @@ class EngineConfig:
     max_ctx: int
     max_tokens: int
     scratch: Path
+    timeout: float
 
 
 class Engine:
@@ -300,12 +315,18 @@ class Engine:
         out = self.scratch / f"{self.count}.f32"
         self.proc.stdin.write(json.dumps({"id": str(self.count), "ids": list(ids), "out": str(out)}) + "\n")
         self.proc.stdin.flush()
-        while True:
-            line = self.proc.stdout.readline()
-            if not line:
-                raise RuntimeError(f"strata-q4-lite exited with {self.proc.wait()}")
-            if line.startswith("done "):
-                break
+        # A wedged GPU leaves the engine alive but silent; killing it ends the read with EOF, and the caller unloads.
+        watchdog = threading.Timer(self.config.timeout, self.proc.kill)
+        watchdog.start()
+        try:
+            while True:
+                line = self.proc.stdout.readline()
+                if not line:
+                    raise RuntimeError(f"strata-q4-lite exited with {self.proc.wait()}")
+                if line.startswith("done "):
+                    break
+        finally:
+            watchdog.cancel()
         _, rid, count, ms = line.split()
         if rid != str(self.count) or int(count) != len(ids):
             raise RuntimeError(f"engine answered {line.strip()!r} for request {self.count} of {len(ids)} ids")
@@ -428,6 +449,9 @@ def main() -> None:
     parser.add_argument("--duty-cycle", type=float, default=0.25, help="largest share of wall time the engine may hold")
     parser.add_argument("--max-queue", type=int, default=4)
     parser.add_argument("--queue-timeout", type=float, default=60.0)
+    parser.add_argument(
+        "--engine-timeout", type=float, default=300.0, help="seconds one decision may take, the cold start included"
+    )
     parser.add_argument("--threads", type=int, default=8, help="CPU threads for the head")
     parser.add_argument("--scratch", type=Path, default=Path(os.environ.get("RUNTIME_DIRECTORY") or tempfile.gettempdir()))
     parser.add_argument("--log-level", default="INFO")
@@ -443,6 +467,7 @@ def main() -> None:
     engine = EngineConfig(
         binary=args.engine, pack=args.strata_dir / args.pack, ple=args.strata_dir / args.ple, ple_io=args.ple_io,
         max_ctx=args.max_ctx, max_tokens=args.max_tokens, scratch=args.scratch,
+        timeout=args.engine_timeout,
     )  # fmt: skip
     backend = ClefBackend(args.strata_dir, args.lm_head, engine, args.threads)
     scheduler = Scheduler(args.duty_cycle, args.max_queue, args.queue_timeout)
@@ -451,8 +476,10 @@ def main() -> None:
     def reaper() -> None:
         while True:
             time.sleep(5)
-            with contextlib.suppress(Exception):
+            try:
                 service.reap()
+            except Exception:
+                log.exception("idle unload failed")
 
     threading.Thread(target=reaper, daemon=True).start()
     server = ThreadingHTTPServer((args.host, args.port), handler_for(service))
