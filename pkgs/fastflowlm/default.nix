@@ -153,6 +153,9 @@ stdenv.mkDerivation (finalAttrs: {
   #     reading current_embedding_tag, because handle_embeddings holds
   #     embedding_mutex for the whole request, model download included, so
   #     /api/ps would stall behind a pull. Whisper (--asr) is not listed.
+  #     v1.0.16 keeps a `model-faker` placeholder entry for a single-slot
+  #     server with nothing loaded (1.0.14 answered an empty list); that is
+  #     upstream's choice and stays.
   #   - cancel-request-id.patch (#210): every route, POST /api/cancel
   #     included, registered its own cancellation token under the body's
   #     request_id. A cancel therefore overwrote its target's registry slot,
@@ -235,7 +238,9 @@ stdenv.mkDerivation (finalAttrs: {
   #     insert() put the chat-template exception's e.what() in
   #     meta_info.error_message, which /v1's PrefillFailedResponse sends to the
   #     client; it now carries a fixed message and the text stays in the log
-  #     line beside it. System One's 422 for a body that is not JSON drops the
+  #     line beside it. A model that fails to load answers 500 "Failed to
+  #     load <model> model!"; v1.0.16 appended the exception text, which the
+  #     log keeps. System One's 422 for a body that is not JSON drops the
   #     parser's message (line, column and offending byte of the body) in both
   #     decision models; test/d3_contract pins the old text and is not built
   #     here. v1.0.16 answers a chat-template rejection raised inside insert()

@@ -137,6 +137,17 @@ diff --git a/src/server/rest_handler.cpp b/src/server/rest_handler.cpp
      return {ev.status, ev.type, ev.message, ev.param, ev.session_cleared};
  }
  
+@@ -883,8 +886,8 @@ RestHandler::ChatModel* RestHandler::ensure_model_loaded(const std::string& mode
+         if (refusal) *refusal = flm::backend::kNoNpuDevice;
+         header_print("ERROR", "Failed to load model: " + std::string(e.what()));
+     } catch (const std::exception& e) {
+-        // The reason reaches the client too: embedders often do not show this console.
+-        if (refusal) *refusal = flm::error_model::load_failed_message(model_tag, e.what());
++        // The reason stays in the log: it can carry paths and runtime internals.
++        if (refusal) *refusal = flm::error_model::load_failed_message(model_tag, "");
+         header_print("ERROR", "Failed to load model: " + std::string(e.what()));
+     }
+     return nullptr;
 @@ -1156,7 +1159,7 @@ void RestHandler::handle_systemone(const std::string& raw_body,
      catch (const std::exception& e) {
          header_print("ERROR", "System One request failed: " << e.what());
@@ -169,7 +180,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
          if (try_begin_response()) {
              res_ = {};
              res_.version(req_.version());
-@@ -1181,9 +1180,10 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
+@@ -1183,9 +1182,10 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
              // A route that parses the body itself (any Content-Type) got a malformed one: 400.
              // A parse error on anything else (model output, a file) stays a 500.
              const bool bad_body = !json::accept(req_ref.body());
@@ -181,7 +192,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
          }
          catch (const ModelRequestError& e) {
              flm::error_model::ErrorValue err;
-@@ -1195,9 +1195,8 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
+@@ -1197,9 +1197,8 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
              finish_with_error(err);
          }
          catch (const std::exception& e) {

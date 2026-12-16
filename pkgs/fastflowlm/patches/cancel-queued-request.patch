@@ -110,7 +110,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
          it->second->cancel();
          active_requests_.erase(it);
          return true;
-@@ -964,6 +996,37 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
+@@ -964,6 +996,39 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
      auto cancellation_token = std::make_shared<CancellationToken>(session);
      session->set_cancellation_token(cancellation_token);
  
@@ -141,14 +141,16 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
 +            // Whatever ends the request, including a queue entry that is dropped
 +            // without ever running, takes its registration with it.
 +            accepted_guard = std::make_shared<AcceleratorRequestCompletionGuard>(
-+                [this, accepted_id, cancellation_token] { unregister_active_request(accepted_id, cancellation_token); });
++                [this, accepted_id, cancellation_token, displaced] {
++                    unregister_active_request(accepted_id, cancellation_token, displaced);
++                });
 +        }
 +    }
 +
      // Store stable pointers for deferred execution to avoid reference lifetime issues.
      auto* req_ptr = &req;
      auto* res_ptr = &res;
-@@ -972,8 +1035,8 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
+@@ -972,8 +1037,8 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
      using Target = AcceleratorRequestCoordinator::Target;
      const bool cancel_route = key == "POST /api/cancel";
      auto process_task = [this, it, route_proto, req_ptr, res_ptr, session, needs_npu, path, is_json, is_chat,
@@ -159,7 +161,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
          auto& req_ref = *req_ptr;
          auto& res_ref = *res_ptr;
          flm_prof::point("srv.task_start");
-@@ -983,7 +1046,10 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
+@@ -983,7 +1048,10 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
              else npu_request_coordinator_.complete(target);
          });
          if (!running) return;
@@ -171,7 +173,7 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
              session->close_connection();
              return;
          }
-@@ -1012,16 +1078,17 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
+@@ -1012,16 +1080,17 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
          }
  
          // /api/cancel's request_id names the request to cancel, not this one.
@@ -198,13 +200,11 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
          auto unregister = std::make_shared<AcceleratorRequestCompletionGuard>([this, request_id, cancellation_token] {
              cancellation_token->complete();
              unregister_active_request(request_id, cancellation_token);
-@@ -1150,8 +1217,11 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
-     }
+@@ -1151,7 +1220,10 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
  
      auto admit_task = [this, process_task = std::move(process_task), route_proto, res_ptr, session,
--                       is_chat, cancellation_token, key, request_use](bool async_resume) mutable -> bool {
+                        is_chat, cancellation_token, key, request_use](bool async_resume) mutable -> bool {
 -        if (!running || cancellation_token->cancelled()) {
-+                       is_chat, cancellation_token, key, request_use, accepted_id, displaced](bool async_resume) mutable -> bool {
 +        // A client that left is dropped here. One cancelled with POST /api/cancel
 +        // is still connected, so it is admitted and answered by its handler.
 +        const bool client_left = cancellation_token->cancelled() && !cancellation_token->cancelled_by_request.load();
@@ -212,15 +212,6 @@ diff --git a/src/server/server.cpp b/src/server/server.cpp
              cancellation_token->complete();
              session->close_connection();
              return true;
-@@ -1186,6 +1256,8 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
-         }
- 
-         if (admission == AcceleratorRequestCoordinator::Admission::queue_full) {
-+            // A request with the same id may still be running; hand it its slot back.
-+            if (!accepted_id.empty()) unregister_active_request(accepted_id, cancellation_token, displaced);
-             cancellation_token->complete();
-             apply_error_response(*res_ptr, route_proto, flm::error_model::ErrorValue{
-                 503,
 @@ -1200,7 +1272,8 @@ bool WebServer::handle_request(http::request<http::string_body>& req,
          }
  
