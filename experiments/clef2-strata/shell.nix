@@ -1,6 +1,5 @@
-# Throwaway experiment shell for the Clef 2 on Strata spike (#401). Not a flake output: nothing under pkgs/,
-# modules/, or flake.nix references this. Weights (Cloudflare/clef-2 BF16, ~112 GB; Xylolabs/clef-2-Strata
-# packs) land in the ambient HF cache, never in the repo.
+# Throwaway experiment shell for the Clef 2 on Strata spike; not a flake output. Weights (Cloudflare/clef-2
+# BF16, ~112 GB; Xylolabs/clef-2-Strata packs) land in the ambient HF cache, never in the repo.
 #
 # transformers is overridden to 5.27.1, the first release with `qwen4_moe` (the pinned nixpkgs has 5.22.1).
 # Its `kernels>=0.19.1` requirement is dropped: Clef loads with use_kernels=False and the CPU path uses the torch
