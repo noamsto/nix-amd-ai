@@ -1619,6 +1619,105 @@
                 touch $out
               '';
 
+            # Each package option must reach the module's output: a stand-in set
+            # on every one has to show up in its /etc backend link, the lemond
+            # unit or systemPackages, so an ignored option fails here. Eval-only:
+            # string contexts are discarded so nothing (vllm, XRT) is built.
+            module-eval-package-options = let
+              lib = inputs.nixpkgs.lib;
+              # makeOverridable: the module calls .override on lemonade and vllm.
+              standIn = name: bins:
+                lib.makeOverridable (_: pkgs.runCommand "standin-${name}" {} ''
+                  mkdir -p $out/bin
+                  ${lib.concatMapStringsSep "\n" (b: "touch $out/bin/${b}") bins}
+                '') {};
+              pk = {
+                lemonade = standIn "lemonade" ["lemond"];
+                llamaCppCpu = standIn "llamacpp-cpu" ["llama-server"];
+                whisperCppCpu = standIn "whispercpp-cpu" ["whisper-server"];
+                whisperCppVulkan = standIn "whispercpp-vulkan" ["whisper-server"];
+                sdCppCpu = standIn "sdcpp-cpu" ["sd-server"];
+                sdCppRocm = standIn "sdcpp-rocm" ["sd-server"];
+                sdCppVulkan = standIn "sdcpp-vulkan" ["sd-server"];
+                vllm = standIn "vllm" ["vllm-server"];
+                xrt = standIn "xrt" [];
+                llamaCppRocm = standIn "llamacpp-rocm" ["llama-server"];
+                llamaCppVulkan = standIn "llamacpp-vulkan" ["llama-server"];
+              };
+              cfg =
+                (inputs.nixpkgs.lib.nixosSystem {
+                  inherit system;
+                  modules = [
+                    inputs.self.nixosModules.default
+                    fastFlowLMUnfreeConfig
+                    {
+                      boot.loader.grub.enable = false;
+                      fileSystems."/" = {
+                        device = "/dev/sda1";
+                        fsType = "ext4";
+                      };
+                      hardware.amd-npu = {
+                        enable = true;
+                        enableFastFlowLM = false;
+                        enableLemonade = true;
+                        enableROCm = true;
+                        enableVulkan = true;
+                        enableImageGen = true;
+                        enableVllm = true;
+                        lemonade.user = "testuser";
+                        lemonade.package = pk.lemonade;
+                        llamaCppCpuPackage = pk.llamaCppCpu;
+                        whisperCppCpuPackage = pk.whisperCppCpu;
+                        whisperCppVulkanPackage = pk.whisperCppVulkan;
+                        stableDiffusionCppCpuPackage = pk.sdCppCpu;
+                        stableDiffusionCppRocmPackage = pk.sdCppRocm;
+                        stableDiffusionCppVulkanPackage = pk.sdCppVulkan;
+                        vllmPackage = pk.vllm;
+                        xrtPackage = pk.xrt;
+                        llamaCppRocmPackage = pk.llamaCppRocm;
+                        llamaCppVulkanPackage = pk.llamaCppVulkan;
+                      };
+                      users.users.testuser = {
+                        isNormalUser = true;
+                        extraGroups = ["video" "render"];
+                      };
+                    }
+                  ];
+                }).config;
+              str = builtins.unsafeDiscardStringContext;
+              backend = n: str cfg.environment.etc."lemonade/backends/${n}".source;
+              expect = [
+                ["llamacpp-cpu" pk.llamaCppCpu "llama-server"]
+                ["whispercpp-cpu" pk.whisperCppCpu "whisper-server"]
+                ["sdcpp-cpu" pk.sdCppCpu "sd-server"]
+                ["llamacpp-rocm" pk.llamaCppRocm "llama-server"]
+                ["sdcpp-rocm" pk.sdCppRocm "sd-server"]
+                ["vllm-rocm" pk.vllm "vllm-server"]
+                ["llamacpp-vulkan" pk.llamaCppVulkan "llama-server"]
+                ["whispercpp-vulkan" pk.whisperCppVulkan "whisper-server"]
+                ["sdcpp-vulkan" pk.sdCppVulkan "sd-server"]
+              ];
+              backendPairs = map (e: "${backend (builtins.elemAt e 0)} ${str "${builtins.elemAt e 1}"}/bin/${builtins.elemAt e 2}") expect;
+              sysPkgs = map str (map toString cfg.environment.systemPackages);
+            in
+              pkgs.runCommand "module-eval-package-options" {
+                pairs = lib.concatStringsSep "\n" backendPairs;
+                lemondExec = str cfg.systemd.services.lemond.serviceConfig.ExecStart;
+                lemondStandIn = str "${pk.lemonade}";
+                xrtStandIn = str "${pk.xrt}";
+                xrtEnv = str cfg.systemd.services.lemond.environment.XRT_PATH;
+                systemPackages = lib.concatStringsSep "\n" sysPkgs;
+              } ''
+                echo "$pairs" | while read -r got want; do
+                  [ "$got" = "$want" ] || { echo "backend: $got != $want" >&2; exit 1; }
+                done
+                case "$lemondExec" in "$lemondStandIn"/bin/lemond*) ;; *) echo "lemond ExecStart: $lemondExec" >&2; exit 1 ;; esac
+                echo "$systemPackages" | grep -qx "$lemondStandIn" || { echo "lemonade not in systemPackages" >&2; exit 1; }
+                echo "$systemPackages" | grep -qx "$xrtStandIn" || { echo "xrt not in systemPackages" >&2; exit 1; }
+                [ "$xrtEnv" = "$xrtStandIn" ] || { echo "XRT_PATH: $xrtEnv" >&2; exit 1; }
+                touch $out
+              '';
+
             # fastflowlm.package feeds both the system package and
             # lemonade's flm.npu_bin (via the stable /etc symlink). Eval-only: the
             # asserted strings are store paths whose contexts are discarded so the

@@ -54,9 +54,9 @@
   # build (and a crates.io cargo-vendor fetch). Headless/server hosts can drop
   # it via withDesktopApp = false so `enableLemonade` doesn't drag in that
   # build path. See noamsto/nix-amd-ai#28.
-  lemonadePackage = pkgs.lemonade.override {withDesktopApp = cfg.lemonade.desktopApp.enable;};
+  lemonadePackage = cfg.lemonade.package.override {withDesktopApp = cfg.lemonade.desktopApp.enable;};
 
-  vllmPkg = pkgs.vllm-rocm.override {gpuTarget = cfg.vllmGpuTarget;};
+  vllmPkg = cfg.vllmPackage.override {gpuTarget = cfg.vllmGpuTarget;};
 
   # `null` is the overlay's build, whose target list flake.nix owns and CI
   # caches -- spelling that list out again here is what would drift.
@@ -71,12 +71,12 @@
     if cfg.rocmGpuTargets == null
     then cfg.llamaCppRocmPackage
     else cfg.llamaCppRocmPackage.override {
-      llama-cpp = pkgs.llama-cpp-cpu.override {rocmGpuTargets = cfg.rocmGpuTargets;};
+      llama-cpp = cfg.llamaCppCpuPackage.override {rocmGpuTargets = cfg.rocmGpuTargets;};
     };
   stableDiffusionCppRocm =
     if cfg.rocmGpuTargets == null
-    then pkgs.stable-diffusion-cpp-rocm
-    else pkgs.stable-diffusion-cpp-cpu.override {
+    then cfg.stableDiffusionCppRocmPackage
+    else cfg.stableDiffusionCppCpuPackage.override {
       rocmSupport = true;
       rocmGpuTargets = cfg.rocmGpuTargets;
     };
@@ -89,7 +89,7 @@
     optionalString (cfg.gpuMemory.pagePoolSizeGiB != null)
     " page_pool_size=${toString (gttPages cfg.gpuMemory.pagePoolSizeGiB)}";
 
-  inherit (pkgs) xrt-combined;
+  xrt-combined = cfg.xrtPackage;
 
   # XRT looks for the amdxdna plugin next to the libxrt_coreutil it was loaded
   # from, so pkgs.fastflowlm and pkgs.openflowlm link against xrt-combined and
@@ -185,11 +185,11 @@
   lemonadeBackendBin = name: "/etc/lemonade/backends/${name}";
   lemonadeBackendEtc =
     optionalAttrs cfg.enableLemonade {
-      "lemonade/backends/llamacpp-cpu".source = "${pkgs.llama-cpp-cpu}/bin/llama-server";
-      "lemonade/backends/whispercpp-cpu".source = "${pkgs.whisper-cpp-cpu}/bin/whisper-server";
+      "lemonade/backends/llamacpp-cpu".source = "${cfg.llamaCppCpuPackage}/bin/llama-server";
+      "lemonade/backends/whispercpp-cpu".source = "${cfg.whisperCppCpuPackage}/bin/whisper-server";
     }
     // optionalAttrs (cfg.enableLemonade && cfg.enableImageGen) {
-      "lemonade/backends/sdcpp-cpu".source = "${pkgs.stable-diffusion-cpp-cpu}/bin/sd-server";
+      "lemonade/backends/sdcpp-cpu".source = "${cfg.stableDiffusionCppCpuPackage}/bin/sd-server";
     }
     // optionalAttrs (cfg.enableLemonade && cfg.enableROCm) {
       "lemonade/backends/llamacpp-rocm".source = "${llamaCppRocm}/bin/llama-server";
@@ -202,10 +202,10 @@
     }
     // optionalAttrs (cfg.enableLemonade && cfg.enableVulkan) {
       "lemonade/backends/llamacpp-vulkan".source = "${cfg.llamaCppVulkanPackage}/bin/llama-server";
-      "lemonade/backends/whispercpp-vulkan".source = "${pkgs.whisper-cpp-vulkan}/bin/whisper-server";
+      "lemonade/backends/whispercpp-vulkan".source = "${cfg.whisperCppVulkanPackage}/bin/whisper-server";
     }
     // optionalAttrs (cfg.enableLemonade && cfg.enableVulkan && cfg.enableImageGen) {
-      "lemonade/backends/sdcpp-vulkan".source = "${pkgs.stable-diffusion-cpp-vulkan}/bin/sd-server";
+      "lemonade/backends/sdcpp-vulkan".source = "${cfg.stableDiffusionCppVulkanPackage}/bin/sd-server";
     }
     // optionalAttrs (cfg.enableLemonade && cfg.enableFastFlowLM) {
       "lemonade/backends/flm-npu".source = flmExe;
@@ -511,6 +511,78 @@ in {
       '';
     };
 
+    llamaCppCpuPackage = mkOption {
+      type = types.package;
+      default = pkgs.llama-cpp-cpu;
+      defaultText = lib.literalExpression "pkgs.llama-cpp-cpu";
+      description = ''
+        The llama.cpp CPU build behind `/etc/lemonade/backends/llamacpp-cpu`; also the base `rocmGpuTargets` overrides when it rebuilds the ROCm backend.
+      '';
+    };
+
+    whisperCppCpuPackage = mkOption {
+      type = types.package;
+      default = pkgs.whisper-cpp-cpu;
+      defaultText = lib.literalExpression "pkgs.whisper-cpp-cpu";
+      description = ''
+        The whisper.cpp CPU build behind `/etc/lemonade/backends/whispercpp-cpu`; it must provide `bin/whisper-server`.
+      '';
+    };
+
+    whisperCppVulkanPackage = mkOption {
+      type = types.package;
+      default = pkgs.whisper-cpp-vulkan;
+      defaultText = lib.literalExpression "pkgs.whisper-cpp-vulkan";
+      description = ''
+        The whisper.cpp Vulkan build behind `/etc/lemonade/backends/whispercpp-vulkan`; it must provide `bin/whisper-server`.
+      '';
+    };
+
+    stableDiffusionCppCpuPackage = mkOption {
+      type = types.package;
+      default = pkgs.stable-diffusion-cpp-cpu;
+      defaultText = lib.literalExpression "pkgs.stable-diffusion-cpp-cpu";
+      description = ''
+        The stable-diffusion.cpp CPU build behind `/etc/lemonade/backends/sdcpp-cpu`; it must provide `bin/sd-server`. `rocmGpuTargets` overrides it (`rocmSupport = true`) to build the ROCm backend.
+      '';
+    };
+
+    stableDiffusionCppRocmPackage = mkOption {
+      type = types.package;
+      default = pkgs.stable-diffusion-cpp-rocm;
+      defaultText = lib.literalExpression "pkgs.stable-diffusion-cpp-rocm";
+      description = ''
+        The stable-diffusion.cpp ROCm build behind `/etc/lemonade/backends/sdcpp-rocm`; ignored when `rocmGpuTargets` is set, which rebuilds it from `stableDiffusionCppCpuPackage`.
+      '';
+    };
+
+    stableDiffusionCppVulkanPackage = mkOption {
+      type = types.package;
+      default = pkgs.stable-diffusion-cpp-vulkan;
+      defaultText = lib.literalExpression "pkgs.stable-diffusion-cpp-vulkan";
+      description = ''
+        The stable-diffusion.cpp Vulkan build behind `/etc/lemonade/backends/sdcpp-vulkan`; it must provide `bin/sd-server`.
+      '';
+    };
+
+    vllmPackage = mkOption {
+      type = types.package;
+      default = pkgs.vllm-rocm;
+      defaultText = lib.literalExpression "pkgs.vllm-rocm";
+      description = ''
+        The vLLM ROCm bundle behind `/etc/lemonade/backends/vllm-rocm`; it must accept `.override {gpuTarget = ...;}`, which `vllmGpuTarget` applies.
+      '';
+    };
+
+    xrtPackage = mkOption {
+      type = types.package;
+      default = pkgs.xrt-combined;
+      defaultText = lib.literalExpression "pkgs.xrt-combined";
+      description = ''
+        The XRT build (with the amdxdna plugin) that `enableNPU` installs and points `XILINX_XRT`/`XRT_PATH` at. NPU runtimes such as `fastflowlm.package` must link against it.
+      '';
+    };
+
     llamaCppRocmPackage = mkOption {
       type = types.package;
       default = pkgs.llama-cpp-rocm;
@@ -583,6 +655,16 @@ in {
     };
 
     lemonade = {
+      package = mkOption {
+        type = types.package;
+        default = pkgs.lemonade;
+        defaultText = lib.literalExpression "pkgs.lemonade";
+        description = ''
+          The lemonade package providing `lemond`. `desktopApp.enable` is applied
+          on top as `.override {withDesktopApp = ...;}`, so the package must accept it.
+        '';
+      };
+
       autoStart = mkOption {
         type = types.bool;
         default = true;
