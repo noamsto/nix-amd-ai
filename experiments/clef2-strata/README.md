@@ -21,7 +21,7 @@ match the reference? This directory holds the scripts, the record set and the ra
 ## Repeat
 
 Weights go to the ambient Hugging Face cache: `Cloudflare/clef-2@0fe0dd34` (~112 GB) and, from
-`Xylolabs/clef-2-Strata@de14b9a6`, `clef-2-Compact.strata`, `clef-2-PLE-Q8_0.gguf`, `joint_head*`,
+`Xylolabs/clef-2-Strata@de14b9a6`, `clef-2-Balanced.strata`, `clef-2-Compact.strata`, `clef-2-PLE-Q8_0.gguf`, `joint_head*`,
 `joint_schema_model.py`, `config.json` and `tokenizer/`.
 
 ```fish
@@ -34,16 +34,19 @@ systemd-run --user --scope -p MemoryMax=40G \
     nix-shell shell.nix --run 'python reference.py check-ngram'
 systemd-run --user --scope -p MemoryMax=40G \
     nix-shell shell.nix \
-    --run 'python reference.py run --hidden-dir /tmp/clef2-ref-hidden'
-nix-shell shell.nix \
-    --run 'python bridge.py sanity --hidden-dir /tmp/clef2-ref-hidden'
-nix-shell shell.nix --run 'python bridge.py run --tier compact'
-nix-shell shell.nix --run 'python compare.py --tier compact'
-nix-shell shell.nix --run 'python bench.py --tier compact'
+    --run 'python reference.py run --hidden-dir $TMPDIR/clef2-ref-hidden'
+for tier in compact balanced
+    nix-shell shell.nix --run "python bridge.py sanity --tier $tier \
+        --hidden-dir \$TMPDIR/clef2-ref-hidden"
+    nix-shell shell.nix --run "python bridge.py run --tier $tier"
+    nix-shell shell.nix --run "python compare.py --tier $tier"
+end
+nix-shell shell.nix --run 'python bench.py --tier balanced'
 ```
 
 The reference and the bridge never run at the same time (memory budget ~45 GB). The engine runs with
-`STRATA_HALO_Q4=1` and `--kv fp16 --max-ctx 8192 --max-tokens 2048 --ple-io ram` (`engine.py`).
+`STRATA_HALO_Q4=1` and `--kv fp16 --max-ctx 8192 --max-tokens 2048`, with `--ple-io ram` for Compact and
+`--ple-io mmap` for Balanced (`engine.py`). Balanced plus a RAM-locked Q8_0 PLE would come to ~44 GB.
 
 ## The one deviation from upstream loading
 

@@ -115,7 +115,7 @@ def sanity(tier: str, hidden_dir: Path) -> None:
         "k1b_pass": verdict,
         "records": rows,
     }
-    (clefio.RESULTS / "hidden-sanity.json").write_text(json.dumps(out, indent=1) + "\n")
+    (clefio.RESULTS / f"hidden-sanity-{tier}.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(out, indent=1))
 
 

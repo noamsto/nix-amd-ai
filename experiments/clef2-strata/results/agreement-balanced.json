@@ -1,0 +1,536 @@
+{
+ "tier": "balanced",
+ "records": 20,
+ "questions": 55,
+ "agree": 52,
+ "agreement": 0.9455,
+ "k2_fires": false,
+ "max_abs_dp": 0.150769,
+ "mean_max_abs_dp": 0.01777,
+ "disagreements": [
+  {
+   "record": "issue-question-flags",
+   "question": "answerable_from_docs",
+   "reference_winner": "true",
+   "bridge_winner": "false",
+   "agree": false,
+   "max_abs_dp": 0.065261,
+   "reference_top_p": 0.549641
+  },
+  {
+   "record": "pane-perm",
+   "question": "pane_state",
+   "reference_winner": "waiting_input",
+   "bridge_winner": "blocked_permission",
+   "agree": false,
+   "max_abs_dp": 0.150769,
+   "reference_top_p": 0.625215
+  },
+  {
+   "record": "doc-constraints",
+   "question": "clarity",
+   "reference_winner": "2",
+   "bridge_winner": "3",
+   "agree": false,
+   "max_abs_dp": 0.036013,
+   "reference_top_p": 0.460264
+  }
+ ],
+ "per_question": [
+  {
+   "record": "issue-oom",
+   "question": "kind",
+   "reference_winner": "bug",
+   "bridge_winner": "bug",
+   "agree": true,
+   "max_abs_dp": 6.2e-05,
+   "reference_top_p": 0.998053
+  },
+  {
+   "record": "issue-oom",
+   "question": "priority",
+   "reference_winner": "p2",
+   "bridge_winner": "p2",
+   "agree": true,
+   "max_abs_dp": 0.012686,
+   "reference_top_p": 0.725298
+  },
+  {
+   "record": "issue-oom",
+   "question": "regression",
+   "reference_winner": "true",
+   "bridge_winner": "true",
+   "agree": true,
+   "max_abs_dp": 0.00249,
+   "reference_top_p": 0.993042
+  },
+  {
+   "record": "issue-docs-port",
+   "question": "kind",
+   "reference_winner": "docs",
+   "bridge_winner": "docs",
+   "agree": true,
+   "max_abs_dp": 0.003407,
+   "reference_top_p": 0.993755
+  },
+  {
+   "record": "issue-docs-port",
+   "question": "priority",
+   "reference_winner": "p2",
+   "bridge_winner": "p2",
+   "agree": true,
+   "max_abs_dp": 0.030956,
+   "reference_top_p": 0.703973
+  },
+  {
+   "record": "issue-docs-port",
+   "question": "has_repro",
+   "reference_winner": "true",
+   "bridge_winner": "true",
+   "agree": true,
+   "max_abs_dp": 0.007787,
+   "reference_top_p": 0.952574
+  },
+  {
+   "record": "issue-feature-npu",
+   "question": "kind",
+   "reference_winner": "feature",
+   "bridge_winner": "feature",
+   "agree": true,
+   "max_abs_dp": 0.020008,
+   "reference_top_p": 0.970015
+  },
+  {
+   "record": "issue-feature-npu",
+   "question": "priority",
+   "reference_winner": "p3",
+   "bridge_winner": "p3",
+   "agree": true,
+   "max_abs_dp": 0.06197,
+   "reference_top_p": 0.776806
+  },
+  {
+   "record": "issue-feature-npu",
+   "question": "effort",
+   "reference_winner": "3",
+   "bridge_winner": "3",
+   "agree": true,
+   "max_abs_dp": 0.006045,
+   "reference_top_p": 0.489628
+  },
+  {
+   "record": "issue-question-flags",
+   "question": "kind",
+   "reference_winner": "question",
+   "bridge_winner": "question",
+   "agree": true,
+   "max_abs_dp": 0.021601,
+   "reference_top_p": 0.860398
+  },
+  {
+   "record": "issue-question-flags",
+   "question": "answerable_from_docs",
+   "reference_winner": "true",
+   "bridge_winner": "false",
+   "agree": false,
+   "max_abs_dp": 0.065261,
+   "reference_top_p": 0.549641
+  },
+  {
+   "record": "issue-security",
+   "question": "kind",
+   "reference_winner": "feature",
+   "bridge_winner": "feature",
+   "agree": true,
+   "max_abs_dp": 0.085678,
+   "reference_top_p": 0.799332
+  },
+  {
+   "record": "issue-security",
+   "question": "priority",
+   "reference_winner": "p0",
+   "bridge_winner": "p0",
+   "agree": true,
+   "max_abs_dp": 0.013724,
+   "reference_top_p": 0.731748
+  },
+  {
+   "record": "issue-security",
+   "question": "severity",
+   "reference_winner": "4",
+   "bridge_winner": "4",
+   "agree": true,
+   "max_abs_dp": 0.009098,
+   "reference_top_p": 0.845793
+  },
+  {
+   "record": "issue-security",
+   "question": "security",
+   "reference_winner": "true",
+   "bridge_winner": "true",
+   "agree": true,
+   "max_abs_dp": 5.8e-05,
+   "reference_top_p": 0.992597
+  },
+  {
+   "record": "issue-vague",
+   "question": "kind",
+   "reference_winner": "bug",
+   "bridge_winner": "bug",
+   "agree": true,
+   "max_abs_dp": 0.000367,
+   "reference_top_p": 0.994359
+  },
+  {
+   "record": "issue-vague",
+   "question": "has_repro",
+   "reference_winner": "false",
+   "bridge_winner": "false",
+   "agree": true,
+   "max_abs_dp": 0.008867,
+   "reference_top_p": 0.971564
+  },
+  {
+   "record": "issue-vague",
+   "question": "needs_info",
+   "reference_winner": "true",
+   "bridge_winner": "true",
+   "agree": true,
+   "max_abs_dp": 0.001759,
+   "reference_top_p": 0.981736
+  },
+  {
+   "record": "pane-perm",
+   "question": "pane_state",
+   "reference_winner": "waiting_input",
+   "bridge_winner": "blocked_permission",
+   "agree": false,
+   "max_abs_dp": 0.150769,
+   "reference_top_p": 0.625215
+  },
+  {
+   "record": "pane-perm",
+   "question": "needs_human",
+   "reference_winner": "true",
+   "bridge_winner": "true",
+   "agree": true,
+   "max_abs_dp": 0.000112,
+   "reference_top_p": 0.985384
+  },
+  {
+   "record": "pane-working",
+   "question": "pane_state",
+   "reference_winner": "working",
+   "bridge_winner": "working",
+   "agree": true,
+   "max_abs_dp": 0.004615,
+   "reference_top_p": 0.974547
+  },
+  {
+   "record": "pane-working",
+   "question": "needs_human",
+   "reference_winner": "false",
+   "bridge_winner": "false",
+   "agree": true,
+   "max_abs_dp": 0.001351,
+   "reference_top_p": 0.983343
+  },
+  {
+   "record": "pane-working",
+   "question": "progress",
+   "reference_winner": "2",
+   "bridge_winner": "2",
+   "agree": true,
+   "max_abs_dp": 0.019924,
+   "reference_top_p": 0.640026
+  },
+  {
+   "record": "pane-question",
+   "question": "pane_state",
+   "reference_winner": "waiting_input",
+   "bridge_winner": "waiting_input",
+   "agree": true,
+   "max_abs_dp": 0.000457,
+   "reference_top_p": 0.995148
+  },
+  {
+   "record": "pane-question",
+   "question": "needs_human",
+   "reference_winner": "true",
+   "bridge_winner": "true",
+   "agree": true,
+   "max_abs_dp": 0.002384,
+   "reference_top_p": 0.992711
+  },
+  {
+   "record": "pane-done",
+   "question": "pane_state",
+   "reference_winner": "idle_done",
+   "bridge_winner": "idle_done",
+   "agree": true,
+   "max_abs_dp": 0.000434,
+   "reference_top_p": 0.997361
+  },
+  {
+   "record": "pane-done",
+   "question": "needs_human",
+   "reference_winner": "false",
+   "bridge_winner": "false",
+   "agree": true,
+   "max_abs_dp": 0.000705,
+   "reference_top_p": 0.993359
+  },
+  {
+   "record": "pane-done",
+   "question": "success",
+   "reference_winner": "true",
+   "bridge_winner": "true",
+   "agree": true,
+   "max_abs_dp": 0.000263,
+   "reference_top_p": 0.993359
+  },
+  {
+   "record": "pane-crash",
+   "question": "pane_state",
+   "reference_winner": "crashed",
+   "bridge_winner": "crashed",
+   "agree": true,
+   "max_abs_dp": 0.000335,
+   "reference_top_p": 0.993471
+  },
+  {
+   "record": "pane-crash",
+   "question": "cause",
+   "reference_winner": "memory",
+   "bridge_winner": "memory",
+   "agree": true,
+   "max_abs_dp": 0.001193,
+   "reference_top_p": 0.991275
+  },
+  {
+   "record": "pane-ambiguous",
+   "question": "pane_state",
+   "reference_winner": "working",
+   "bridge_winner": "working",
+   "agree": true,
+   "max_abs_dp": 0.001841,
+   "reference_top_p": 0.988662
+  },
+  {
+   "record": "pane-ambiguous",
+   "question": "needs_human",
+   "reference_winner": "false",
+   "bridge_winner": "false",
+   "agree": true,
+   "max_abs_dp": 0.00138,
+   "reference_top_p": 0.988755
+  },
+  {
+   "record": "pane-ambiguous",
+   "question": "wasteful",
+   "reference_winner": "false",
+   "bridge_winner": "false",
+   "agree": true,
+   "max_abs_dp": 0.045783,
+   "reference_top_p": 0.71423
+  },
+  {
+   "record": "ci-502",
+   "question": "failure",
+   "reference_winner": "flaky",
+   "bridge_winner": "flaky",
+   "agree": true,
+   "max_abs_dp": 0.007297,
+   "reference_top_p": 0.967041
+  },
+  {
+   "record": "ci-502",
+   "question": "rerun",
+   "reference_winner": "true",
+   "bridge_winner": "true",
+   "agree": true,
+   "max_abs_dp": 0.008861,
+   "reference_top_p": 0.936749
+  },
+  {
+   "record": "ci-test",
+   "question": "failure",
+   "reference_winner": "test_failure",
+   "bridge_winner": "test_failure",
+   "agree": true,
+   "max_abs_dp": 0.000771,
+   "reference_top_p": 0.996348
+  },
+  {
+   "record": "ci-test",
+   "question": "rerun",
+   "reference_winner": "false",
+   "bridge_winner": "false",
+   "agree": true,
+   "max_abs_dp": 0.0,
+   "reference_top_p": 0.986979
+  },
+  {
+   "record": "ci-test",
+   "question": "caused_by_change",
+   "reference_winner": "true",
+   "bridge_winner": "true",
+   "agree": true,
+   "max_abs_dp": 0.0,
+   "reference_top_p": 0.979354
+  },
+  {
+   "record": "ci-build",
+   "question": "failure",
+   "reference_winner": "build_error",
+   "bridge_winner": "build_error",
+   "agree": true,
+   "max_abs_dp": 0.000213,
+   "reference_top_p": 0.996221
+  },
+  {
+   "record": "ci-build",
+   "question": "rerun",
+   "reference_winner": "false",
+   "bridge_winner": "false",
+   "agree": true,
+   "max_abs_dp": 0.000191,
+   "reference_top_p": 0.991875
+  },
+  {
+   "record": "ci-build",
+   "question": "fix_effort",
+   "reference_winner": "1",
+   "bridge_winner": "1",
+   "agree": true,
+   "max_abs_dp": 0.023006,
+   "reference_top_p": 0.489251
+  },
+  {
+   "record": "ci-infra",
+   "question": "failure",
+   "reference_winner": "infra",
+   "bridge_winner": "infra",
+   "agree": true,
+   "max_abs_dp": 0.018273,
+   "reference_top_p": 0.908841
+  },
+  {
+   "record": "ci-infra",
+   "question": "caused_by_change",
+   "reference_winner": "true",
+   "bridge_winner": "true",
+   "agree": true,
+   "max_abs_dp": 0.084567,
+   "reference_top_p": 0.681727
+  },
+  {
+   "record": "review-comment",
+   "question": "tone",
+   "reference_winner": "neutral",
+   "bridge_winner": "neutral",
+   "agree": true,
+   "max_abs_dp": 0.000374,
+   "reference_top_p": 0.992641
+  },
+  {
+   "record": "review-comment",
+   "question": "blocking",
+   "reference_winner": "true",
+   "bridge_winner": "true",
+   "agree": true,
+   "max_abs_dp": 0.018266,
+   "reference_top_p": 0.961822
+  },
+  {
+   "record": "review-comment",
+   "question": "specificity",
+   "reference_winner": "3",
+   "bridge_winner": "3",
+   "agree": true,
+   "max_abs_dp": 0.016119,
+   "reference_top_p": 0.805042
+  },
+  {
+   "record": "release-notes",
+   "question": "breaking",
+   "reference_winner": "true",
+   "bridge_winner": "true",
+   "agree": true,
+   "max_abs_dp": 0.001745,
+   "reference_top_p": 0.988842
+  },
+  {
+   "record": "release-notes",
+   "question": "impact_halo",
+   "reference_winner": "3",
+   "bridge_winner": "3",
+   "agree": true,
+   "max_abs_dp": 0.007839,
+   "reference_top_p": 0.818705
+  },
+  {
+   "record": "release-notes",
+   "question": "headline",
+   "reference_winner": "perf",
+   "bridge_winner": "perf",
+   "agree": true,
+   "max_abs_dp": 0.111614,
+   "reference_top_p": 0.587254
+  },
+  {
+   "record": "doc-constraints",
+   "question": "allows_restart",
+   "reference_winner": "false",
+   "bridge_winner": "false",
+   "agree": true,
+   "max_abs_dp": 0.000844,
+   "reference_top_p": 0.99402
+  },
+  {
+   "record": "doc-constraints",
+   "question": "budget",
+   "reference_winner": "45",
+   "bridge_winner": "45",
+   "agree": true,
+   "max_abs_dp": 0.001242,
+   "reference_top_p": 0.996903
+  },
+  {
+   "record": "doc-constraints",
+   "question": "clarity",
+   "reference_winner": "2",
+   "bridge_winner": "3",
+   "agree": false,
+   "max_abs_dp": 0.036013,
+   "reference_top_p": 0.460264
+  },
+  {
+   "record": "chat-sentiment",
+   "question": "sentiment",
+   "reference_winner": "positive",
+   "bridge_winner": "positive",
+   "agree": true,
+   "max_abs_dp": 0.028242,
+   "reference_top_p": 0.658739
+  },
+  {
+   "record": "chat-sentiment",
+   "question": "complaint",
+   "reference_winner": "true",
+   "bridge_winner": "true",
+   "agree": true,
+   "max_abs_dp": 0.0045,
+   "reference_top_p": 0.899475
+  },
+  {
+   "record": "chat-sentiment",
+   "question": "satisfaction",
+   "reference_winner": "3",
+   "bridge_winner": "3",
+   "agree": true,
+   "max_abs_dp": 0.023999,
+   "reference_top_p": 0.821897
+  }
+ ]
+}
