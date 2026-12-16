@@ -155,6 +155,16 @@ Because the ROCm and Vulkan backends run against this flake's pinned `nixpkgs`, 
 
 To use a different Vulkan driver (another GPU, AMDVLK), set `VK_DRIVER_FILES` yourself, e.g. `systemd.services.lemond.environment.VK_DRIVER_FILES = "...";` — the wrappers only set it when it is unset.
 
+### Running a fork
+
+The CI workflows read the Cachix cache name from a repository variable, so a fork needs no workflow edits:
+
+- Variable `CACHIX_CACHE`: your cache name (defaults to `nix-amd-ai`).
+- Secret `CACHIX_AUTH_TOKEN`: the push token for that cache.
+- Secret `RELEASE_PAT`: a token that can push and open/merge PRs, used by the scheduled update job so its PRs trigger the build workflow.
+
+Point your own `substituters` and `trusted-public-keys` at your cache, in place of the ones above.
+
 ## Requirements
 
 - NixOS with kernel >= 6.14 (has `amdxdna` driver built-in) — only required when `enableNPU = true`
