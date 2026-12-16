@@ -103,23 +103,57 @@
     # resolved commit). Drop the pin, don't raise it, once nixpkgs catches up:
     # the assert fails eval when nixpkgs' own build is newer than the pin.
     llamaCppPin = pkgs: pkg: let
-      pinTag = "b12927";
+      pinTag = "b13363";
       pinBuildNumber = pkgs.lib.removePrefix "b" pinTag;
-      pinCommit = "7650021";
+      pinCommit = "3f380df";
       prefix = "-DLLAMA_BUILD_NUMBER:STRING=";
       nixpkgsBuild = pkgs.lib.toInt (pkgs.lib.removePrefix prefix (builtins.head (builtins.filter (pkgs.lib.hasPrefix prefix) pkg.cmakeFlags)));
+      src = pkgs.fetchFromGitHub {
+        owner = "ggml-org";
+        repo = "llama.cpp";
+        tag = pinTag;
+        hash = "sha256-OZnhZJfzCf48cM5m3WmAB/yRcUXMJOfscS3pDqcem5c=";
+      };
+      # b13363's Vulkan backend fetches Shaderc and its dependencies at configure
+      # time, which the build sandbox can't reach. Fetch the same tarballs up front
+      # and pass the tree in as the local checkout. Refresh these from
+      # ggml/src/ggml-vulkan/cmake/shaderc/sources.json whenever pinTag moves.
+      shadercSources = {
+        shaderc = {
+          url = "https://codeload.github.com/google/shaderc/tar.gz/b64fd42c4a2a9d501c47aca5d3571f7673a5e9cc";
+          sha256 = "b0f73c2f50df5f24e78fae6d04f1e95131c65ea3ea13fd8998a317a5d632a51f";
+        };
+        glslang = {
+          url = "https://codeload.github.com/KhronosGroup/glslang/tar.gz/e1b562a8bed273a02f30b59b66a5d499793cede5";
+          sha256 = "907174a24713c6202c146f164bf81783f1fbc79c8cb821a30f18f159eb980312";
+        };
+        spirv-tools = {
+          url = "https://codeload.github.com/KhronosGroup/SPIRV-Tools/tar.gz/ef96ed763b43b59b33b31b362f09a02b729fa1c9";
+          sha256 = "82c62146083fd558735a3171cf97cfc47903ca7d368482e87f94bd44883c0f00";
+        };
+        spirv-headers = {
+          url = "https://codeload.github.com/KhronosGroup/SPIRV-Headers/tar.gz/04fd3caa1e8267e4d95c806cad901181728e1006";
+          sha256 = "392f4801409aad9c4f1b77745f179952fd6264e4c8bd0fc1bc45dfa6807bf6d0";
+        };
+      };
+      fetchShadercDep = name: pkgs.fetchurl {inherit (shadercSources.${name}) url sha256;};
+      shadercSrc = pkgs.runCommand "ggml-vulkan-shaderc-src" {} (
+        ''
+          mkdir -p $out/third_party
+          tar -xzf ${fetchShadercDep "shaderc"} --strip-components=1 -C $out
+        ''
+        + pkgs.lib.concatMapStrings (dep: ''
+          mkdir -p $out/third_party/${dep}
+          tar -xzf ${fetchShadercDep dep} --strip-components=1 -C $out/third_party/${dep}
+        '') ["glslang" "spirv-tools" "spirv-headers"]
+      );
     in
       assert pkgs.lib.assertMsg (pkgs.lib.toInt pinBuildNumber >= nixpkgsBuild)
       "nixpkgs' llama-cpp is build ${toString nixpkgsBuild}, newer than the pinned ${pinBuildNumber}: drop llamaCppPin in flake.nix";
         pkg.overrideAttrs (old: {
           version = pinBuildNumber;
           __intentionallyOverridingVersion = true;
-          src = pkgs.fetchFromGitHub {
-            owner = "ggml-org";
-            repo = "llama.cpp";
-            tag = pinTag;
-            hash = "sha256-Ke23ny34IwDpvbopiASk3W5aOMWRkQZXp6TFilDsAR0=";
-          };
+          inherit src;
           # nixpkgs bakes its own build number/commit into `--version` and
           # `/props` as plain -D flags (the release tarball carries no .git for
           # llama.cpp to read them from); replace them so ours doesn't lie. The
@@ -135,7 +169,8 @@
                 then "-DLLAMA_BUILD_COMMIT:STRING=${pinCommit}"
                 else flag
             )
-            old.cmakeFlags;
+            old.cmakeFlags
+          ++ ["-DGGML_VULKAN_SHADERC_SOURCE_DIR:PATH=${shadercSrc}"];
         });
 
     # Aristo94/GSQHalo.cpp, a llama.cpp fork for Strix Halo, as a source swap
