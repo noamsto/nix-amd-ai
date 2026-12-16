@@ -13,13 +13,11 @@ into FLM's default store (`~/.config/flm`); no lemonade/oflm pull was run.
 ## Verdict
 
 **The NPU runs Qwen4-35B-A3B at about 14 t/s decode (10 t/s at ~40K context) and 640–690 t/s prefill, against ~50–59 t/s decode and
-~760–1130 t/s prefill on the iGPU, so it is not a replacement for the iGPU engine. It is a usable second local slot**: it
-loaded in 26 s, held 14 t/s at short context, ran beside the live iGPU resident (iGPU 50.1 t/s
-concurrent against 49.6–51.5 under the same live load beforehand and 57–61 when quiet — contention is not separable from the
-workers' own load in this run), and took the NPU a package-power increment of about 16 W over its idle-loaded baseline. Good fits:
+~760–1130 t/s prefill on the iGPU (cited from [`qwen4-35b-a3b-strata-2026-12-12`](../qwen4-35b-a3b-strata-2026-12-12/README.md): 761.6 is Strata's `.strata` pack, 1131.1 llama.cpp Vulkan, not re-measured here), so it is not a replacement for the iGPU engine. It is a usable second local slot**: it
+loaded in 26 s, held 14 t/s at short context, and ran beside the live iGPU resident. The iGPU measured 50.1 t/s during that run against 57–61 when quiet, a possible ~12–18 % cost that this run cannot separate from lemond's own worker load (the 49.6–51.5 runs before it were queued behind other work). In one single-run comparison on a shared host, package power was about 16 W above the idle-loaded baseline (not an NPU-only figure). Good fits:
 a background / low-priority agent lane or a long-prompt batch job that should not queue behind lemond; poor fits: anything
 latency-sensitive at context above ~16K (TTFT 29 s at ~20K tokens, 78 s at ~40K). `qwen4-dflash2` raised short-context decode to
-19.6 t/s (+35 %) but the gain shrinks with depth (13.1 vs 14.1 at 5.5K, 10.8 vs 12.7 at 20K, i.e. below the plain model on these
+19.6 t/s (+35 %) but the gain shrinks with depth (13.1 vs 14.1 at 5.5K, 10.8 vs 12.5 at 20K, i.e. below the plain model on these
 prompts). Not wired into lemond or the dispatcher (out of scope).
 
 ## Results (`flm serve`, port 52700/52701, `--ctx-len 40960`, 128 output tokens unless noted)
@@ -48,13 +46,12 @@ prompt tokens divided by time to first streamed token. Decode t/s is (completion
   TTFT against 1.1–1.3 s warm. No separate NPU compile-to-cache stall appeared (the kernels were already cached on this host
   from earlier FLM runs), so a fresh machine may see more.
 - **Memory.** FLM's RSS peaked at 41 GiB during load and settled at 26.3–27.5 GiB for the plain model (28 GiB with the drafter);
-  the weights are 42 GiB on disk. `MemAvailable` never fell below 37 GiB with the iGPU resident also loaded.
+  the weights are 42 GiB on disk. `MemAvailable` never fell below 37 GiB for the plain model with the iGPU resident also loaded; the dflash2 runs dropped to 9.8 GiB available (22.7 / 12.7 / 9.8 / 10.5), little room for a build beside it. Load times (26.0 s, 13.1 s) come from the server's start-up log, which is not committed.
 - **Context ceiling.** The server was started at `--ctx-len 40960` (40,960-token KV) and the ~40K row filled 39.8K of it; larger
-  contexts were not tried. Prefill throughput drops 26 % between 20K and 40K tokens.
+  contexts were not tried. Prefill throughput drops 25 % between 20K and 40K tokens.
 - **Power (RAPL package, `intel-rapl:0` `package-0`).** Package power includes the CPU and the live iGPU load, so it is not an
   NPU-only figure. Idle with the model loaded and no request: **41.2 W** (30 s, loadavg 4.5–4.9, `results/power_npu_idle.txt`).
-  The same host decoding 244 tokens on the NPU alone: **57.5 W mean, 77.1 W max** (+16 W). The very first idle reading,
-  96.2 W, was taken while loadavg was 19–32 from the iGPU workers and is not a baseline. A true idle (nothing resident) was not
+  The same host decoding 244 tokens on the NPU alone: **57.5 W mean, 77.1 W max** (+16 W). The 96.2 W in the cold row is that request's mean power at loadavg 25.3 (the iGPU workers were busy), not an idle baseline. A true idle (nothing resident) was not
   measurable on this host because lemond is always serving.
 
 ## Concurrency row: NPU decode while the iGPU serves
@@ -69,8 +66,7 @@ The iGPU side is a 300-token request to lemond's resident `Qwen4-35B-A3B-MTP` (l
 | iGPU alone, under live worker load (2 runs, before) | — | 49.6–51.5 | — |
 | **both at once** | **13.5** (−7 %) | **50.1** | **79.9** (max 125.6) |
 
-The NPU lost about 7 %. The iGPU's 50.1 t/s is level with its under-load runs and 13 % under the quiet ones, but lemond was serving
-other callers throughout and the runs are single, so no iGPU slowdown is claimed or ruled out; the earlier Strix Halo finding
+The NPU lost about 7 %. The iGPU's 50.1 t/s is 12–18 % under the quiet runs (57.2–61.4) and level with the earlier runs that were queued behind other work, so an iGPU cost from the NPU is possible and not separable here (single runs, lemond serving other callers); the earlier Strix Halo finding
 (1B NPU beside a 7B ROCm iGPU: no iGPU cost) is consistent with it, not confirmed for this model.
 
 ## Reproduce

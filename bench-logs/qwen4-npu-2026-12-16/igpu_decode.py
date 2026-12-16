@@ -16,7 +16,7 @@ with urllib.request.urlopen(req, timeout=900) as r:
         j = json.loads(line[5:]); usage = j.get("usage") or usage
         for c in j.get("choices", []):
             d = c.get("delta", {})
-            if first is None and (d.get("content") or d.get("reasoning_content")):
+            if first is None and (d.get("content") or d.get("reasoning_content") or d.get("reasoning")):
                 first = time.time()
 t1 = time.time(); ct = (usage or {}).get("completion_tokens")
 print(json.dumps({"ttft_s": round(first - t0, 2) if first else None, "completion_tokens": ct,
