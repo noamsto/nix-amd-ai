@@ -232,6 +232,24 @@ If `lemonade backends` reports a backend as `installed` but benchmarks report <5
 
 Two lemonade options have no section of their own: `lemonade.flashAttn` (`"auto"`, `"on"` or `"off"`, default `"on"`) is passed as `--flash-attn` to lemond-spawned llama-server, and `lemonade.autoStart` (default `true`) controls whether `lemond` and the `lemond-models` puller start at boot; set it false to start lemond on demand, e.g. with [`exclusiveInference`](#running-ds4-beside-lemond).
 
+### Swapping packages: `*Package` options
+
+Every package the module installs, runs or links under `/etc/lemonade/backends/` has an option whose default is the flake's own build, so a fork or a host needing a patched build overrides one option instead of editing the module. All are `hardware.amd-npu.<name>`:
+
+| Option | Default | Notes |
+|---|---|---|
+| `lemonade.package` | `pkgs.lemonade` | `lemonade.desktopApp.enable` is applied on top as `.override {withDesktopApp = ...;}`, so the package must accept that override. |
+| `llamaCppCpuPackage` | `pkgs.llama-cpp-cpu` | Also the base `rocmGpuTargets` overrides for the ROCm build. |
+| `llamaCppRocmPackage` | `pkgs.llama-cpp-rocm` | |
+| `llamaCppVulkanPackage` | `pkgs.llama-cpp-vulkan` | |
+| `whisperCppCpuPackage` / `whisperCppVulkanPackage` | `pkgs.whisper-cpp-cpu` / `pkgs.whisper-cpp-vulkan` | Must provide `bin/whisper-server`. |
+| `stableDiffusionCppCpuPackage` / `stableDiffusionCppRocmPackage` / `stableDiffusionCppVulkanPackage` | `pkgs.stable-diffusion-cpp-{cpu,rocm,vulkan}` | Must provide `bin/sd-server`. With `rocmGpuTargets` set, the ROCm backend is rebuilt from the CPU one. |
+| `vllmPackage` | `pkgs.vllm-rocm` | Must accept `.override {gpuTarget = ...;}`. |
+| `xrtPackage` | `pkgs.xrt-combined` | NPU runtimes must link against it. |
+| `fastflowlm.package`, `strata.package`, `ds4.package` | see their sections | |
+
+On macOS, `services.lemonade.package` selects lemonade. Defaults are only evaluated for backends the host enables.
+
 ### Runtime config: `lemonade.settings`
 
 `LEMONADE_DEFAULTS_PATH` only seeds `~/.config/lemonade/config.json` on lemond's
