@@ -1,0 +1,5 @@
+{"ttft_s": 177.36, "completion_tokens": 300, "decode_tps": 51.54}
+{"ttft_s": 8.24, "completion_tokens": 300, "decode_tps": 49.62}
+{"ttft_s": 0.1, "completion_tokens": 300, "decode_tps": 59.17}
+{"ttft_s": 0.09, "completion_tokens": 300, "decode_tps": 57.96}
+{"ttft_s": 0.08, "completion_tokens": 300, "decode_tps": 57.18}

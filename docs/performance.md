@@ -42,6 +42,8 @@ The concurrency row is the interesting one: an NPU workload running alongside an
 
 **The NPU niche on Halo is genuinely small models (1–3B).** At 8B the NPU manages ~8 t/s while the iGPU runs the same class of model several times faster, so the NPU is a power and concurrency play, never a throughput win. Route big models to Vulkan/ROCm and keep the NPU for the small resident one.
 
+**Qwen4-35B-A3B on the NPU (FastFlowLM 1.0.16, 2026-12-16).** The 35B-A3B MoE decodes at about 14 t/s on the NPU (10 t/s at ~40K context) with 640–690 t/s prefill and ~16 W more package power than idle, against ~50–59 t/s on the iGPU: not a throughput play, but a workable second local slot that coexists with the iGPU resident (NPU −7 % while both decode). `qwen4-dflash2` reaches 19.6 t/s at short context and falls below the plain model from ~5K. Details and reproduction: [`bench-logs/qwen4-npu-2026-12-16`](../bench-logs/qwen4-npu-2026-12-16/README.md).
+
 **Firmware on kernel ≥7.0 needs no DKMS.** In-tree `amdxdna` prefers `amdnpu/17f0_11/npu_7.sbin` (→ `1.1.2.65`) over the default `npu.sbin` (→ `1.0.0.166`), so FastFlowLM's ≥1.1.0.0 requirement is met out of the box. Check with `cat /sys/class/accel/accel0/device/fw_version`.
 
 
