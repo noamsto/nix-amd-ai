@@ -398,9 +398,16 @@ stdenv.mkDerivation (finalAttrs: {
   cmakeDir = "../src";
 
   # XRT is found through its pkg-config file, so no XRT_INCLUDE_DIR/XRT_LIB_DIR.
+  # FLM_ENABLE_OGA_HIPEP builds the oga-hipep backend (FLM v1.0.16 onward): OGA
+  # models on the GPU through a hip-ep package installed at run time. It is a
+  # FastFlowLM cmake option, not an XRT one; Linux only needs it on an XRT
+  # build (FLM_USE_HRX=OFF, the default here). The runtime libraries
+  # (libhipblaslt) stay a host concern: hip-ep and the ROCm HIP/hipBLASLt it
+  # needs are found and loaded at run time, not linked into flm.
   cmakeFlags = [
     (lib.cmakeFeature "FLM_VERSION" finalAttrs.version)
     (lib.cmakeFeature "CMAKE_XCLBIN_PREFIX" "${placeholder "out"}/share/flm")
+    (lib.cmakeFeature "FLM_ENABLE_OGA_HIPEP" "ON")
     # The cmake setup hook passes these as absolute paths, but CMakeLists.txt
     # joins CMAKE_INSTALL_LIBDIR onto $ORIGIN/.. for flm's RPATH. Single output,
     # so the relative forms are equivalent.
