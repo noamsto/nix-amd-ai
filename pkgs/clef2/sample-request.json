@@ -1,0 +1,23 @@
+{
+ "model": "clef-2",
+ "state": {
+  "job": "build-slice (main)",
+  "log_tail": "Run nix build .#checks.x86_64-linux.module-eval\ncopying path '/nix/store/abc-source' from 'https://cache.nixos.org'...\ncopying path '/nix/store/abc-source' from 'https://cache.nixos.org'...\ncopying path '/nix/store/abc-source' from 'https://cache.nixos.org'...\ncopying path '/nix/store/abc-source' from 'https://cache.nixos.org'...\ncopying path '/nix/store/abc-source' from 'https://cache.nixos.org'...\ncopying path '/nix/store/abc-source' from 'https://cache.nixos.org'...\ncopying path '/nix/store/abc-source' from 'https://cache.nixos.org'...\ncopying path '/nix/store/abc-source' from 'https://cache.nixos.org'...\ncopying path '/nix/store/abc-source' from 'https://cache.nixos.org'...\ncopying path '/nix/store/abc-source' from 'https://cache.nixos.org'...\ncopying path '/nix/store/abc-source' from 'https://cache.nixos.org'...\ncopying path '/nix/store/abc-source' from 'https://cache.nixos.org'...\nerror: unable to download 'https://cache.nixos.org/nar/1x2y.nar.xz': HTTP error 502 (curl error: Bad Gateway)\nerror: some substitutes for the outputs of derivation '/nix/store/def-rocm-llvm.drv' failed (usually happens due to networking issues); try '--fallback' to build derivation from source\nError: Process completed with exit code 1."
+ },
+ "questions": {
+  "failure": {
+   "type": "choice",
+   "instructions": "What kind of CI failure is this?",
+   "criteria": {
+    "flaky": "A transient failure (network, runner, timeout) unrelated to the change.",
+    "test_failure": "A test assertion fails because of the change.",
+    "build_error": "Compilation, evaluation or dependency resolution fails.",
+    "infra": "The CI configuration or runner setup itself is broken."
+   }
+  },
+  "rerun": {
+   "type": "noul",
+   "instructions": "Would simply re-running the job likely make it pass?"
+  }
+ }
+}

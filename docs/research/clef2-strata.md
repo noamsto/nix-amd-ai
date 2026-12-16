@@ -27,14 +27,15 @@ continuous stream, beside the agent lane.
 
 - **Backbone:** `strata-q4-lite` from Niko1221/Strata **v0.2.29** (`3f72fa282604d2405e00a73c928c5076bc0c0df0`, the
   tree the flake's `strata-q4lite` already pins), plus
-  [`strata-hidden.patch`](../../experiments/clef2-strata/strata-hidden.patch). The engine already computes the
+  [`strata-hidden.patch`](../../pkgs/clef2/strata-hidden.patch). The engine already computes the
   final hidden state of every position: `f_final` runs the last hyper-connection mixer into `I.x` for all rows,
   and only the head is limited to the last row. Nothing wrote that state out, and the `--capture-dir` test
   hook copies every intermediate of every layer. The patch adds `Q4Engine::last_hidden()` (a D2H copy of `I.x`)
   and a `--hidden FILE|-` mode: one `{"id","ids","out"}` JSON line in, `[P][2048]` f32 out, `done <id> <P> <ms>`
   on stdout. A Python process keeps one engine warm over a pipe. In transformers 5.27.1, `Qwen4MoeTextModel`
   also ends with `hyper_connection_mixer`, so the two tap points are the same tensor. Built by
-  `experiments/clef2-strata/engine.nix` (`pkgs/strata` unchanged).
+  `experiments/clef2-strata/engine.nix` (`pkgs/strata` unchanged); the patch now lives in `pkgs/clef2/` and the
+  engine is the flake's `clef2-service.engine`.
 - **Weights:** `Xylolabs/clef-2-Strata@de14b9a6`: `clef-2-Balanced.strata` (and `clef-2-Compact.strata`), PLE
   sidecar `clef-2-PLE-Q8_0.gguf`, tokenizer (checked byte-identical to upstream's).
 - **Engine flags:** env `STRATA_HALO_Q4=1`; `--kv fp16 --max-ctx 8192 --max-tokens 2048`, `--ple-io mmap`
@@ -132,6 +133,9 @@ decisions and the agent lane's decode compete for the same iGPU.
 - Calibration (ECE) against labels. This spike compares to BF16 Clef, not to ground truth.
 
 ## Next steps (owner's call)
+
+Done since: the `clef2-service` package serves these decisions behind `/v1/systemone`
+([`pkgs/clef2/README.md`](../../pkgs/clef2/README.md), #405).
 
 1. Decide whether ~1.4 s per 2K-token decision and the decode slowdown under load are acceptable for the
    triage and pane-classification jobs. If they are, the smallest serving shape is this patch plus a
