@@ -15,7 +15,7 @@ in
     # user cache at first run, exactly as the official .pkg does.
     src = fetchurl {
       url = "https://github.com/lemonade-sdk/lemonade/releases/download/v${version}/lemonade-embeddable-${version}-macos-arm64.tar.gz";
-      hash = "sha256-WmBq0zu1d83hCbiC99lqnxXOpaYFDfmzZFADCSrPadk=";
+      hash = "sha256-tBVMHFknlSSwkOYqv0LQ4k9x68HIxsE2g2na8uAoJuw=";
     };
 
     # The Mach-O binaries are adhoc-signed and link only against system

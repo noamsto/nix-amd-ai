@@ -101,7 +101,7 @@
     optional cfg.enableNPU xrt-combined
     ++ optional cfg.enableFastFlowLM cfg.fastflowlm.package;
 
-  # Strata (Qwen3.8-Flash-Next) behind lemond's native strata recipe. Referenced
+  # Strata (Qwen3.8-Flash-Next) behind lemond's strata-nix recipe. Referenced
   # only under strata.enable, so an option-off host never forces pkgs.strata.
   strataPkg = cfg.strata.package;
   strataVision = cfg.strata.vision.enable;
@@ -261,7 +261,7 @@
       vllm.rocm_bin = lemonadeBackendBin "vllm-rocm";
     }
     // optionalAttrs cfg.strata.enable {
-      strata.rocm_bin = lemonadeBackendBin "strata-rocm";
+      stratanix.rocm_bin = lemonadeBackendBin "strata-rocm";
     };
   lemonadeDefaultsFile =
     (pkgs.formats.json {}).generate "lemonade-defaults.json"
@@ -299,11 +299,16 @@
         # The merge never deletes keys, so a host from a generation that seeded
         # ds4.rocm_bin keeps it, while this generation no longer defines the
         # /etc symlink it named. Drop only that stale value, or a later real
-        # ds4 load fails validating a path that no longer exists.
+        # ds4 load fails validating a path that no longer exists. Likewise
+        # strata.rocm_bin, seeded before the shim moved to the strata-nix
+        # recipe: that key now belongs to upstream's own strata recipe, which
+        # must not be pointed at our shim.
         if jq -s '
           .[0] * .[1]
           | if (.ds4.rocm_bin // "") == "/etc/lemonade/backends/ds4-rocm"
             then del(.ds4.rocm_bin) else . end
+          | if (.strata.rocm_bin // "") == "/etc/lemonade/backends/strata-rocm"
+            then del(.strata.rocm_bin) else . end
         ' "$config" ${lemonadeDefaultsFile} >"$tmp"; then
           # lemond may have tightened the mode; rename would silently widen it back.
           chmod --reference="$config" "$tmp"
@@ -990,7 +995,7 @@ in {
         default = false;
         description = ''
           Whether to serve Qwen3.8-Flash-Next through Strata behind lemond, via
-          lemonade's native `strata` recipe. gfx1151 only. Costs an 8.9 GiB
+          the `strata-nix` recipe this flake patches into lemonade. gfx1151 only. Costs an 8.9 GiB
           closure built with `-march=native`, so it is host-specific and not
           built by CI. See
           the README section "Opt-in Strata backend (Strix Halo)" and
@@ -1279,7 +1284,7 @@ in {
       }
       {
         assertion = !cfg.strata.enable || cfg.enableLemonade;
-        message = "hardware.amd-npu.strata.enable requires enableLemonade = true (Strata is served through lemond's native strata recipe).";
+        message = "hardware.amd-npu.strata.enable requires enableLemonade = true (Strata is served through lemond's strata-nix recipe).";
       }
       {
         assertion = !cfg.strata.enable || cfg.gpuTarget == "gfx1151";
@@ -1326,7 +1331,7 @@ in {
       ${cfg.strata.modelName} = {
         checkpoint = cfg.strata.model;
         source = "local_path";
-        recipe = "strata";
+        recipe = "strata-nix";
         inherit (strataCatalogEntry) labels;
         recipe_options.ctx_size = strataCatalogEntry.contextWindow;
       };
